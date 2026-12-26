@@ -1,0 +1,53 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+group = 'ru.spark108'
+version = '1.1.0'
+base.archivesName = 'Spark108-SkyBlockGUI'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+neoForge {
+    version = '21.1.248'
+    accessTransformers.from('src/main/resources/META-INF/accesstransformer.cfg')
+    mods {
+        spark108_skyblockgui { sourceSet sourceSets.main }
+    }
+}
+
+dependencies {
+    def mods = file('../servers/1.21.1/mods')
+    ['SkyblockBuilder-21.1.36.jar': 'maven.modrinth:por2AZc5:gUAKfMuD',
+     'LibX-1.21.1-6.0.15.jar': 'maven.modrinth:qEH6GYul:ADxNEmse',
+     'LuckPerms-NeoForge-5.4.150.jar': 'net.luckperms:api:5.4'].each { name, coordinates ->
+        def localJar = new File(mods, name)
+        if (localJar.isFile()) compileOnly files(localJar)
+        else compileOnly(coordinates) { transitive = false }
+    }
+    compileOnly files(providers.gradleProperty('spark108FixesJar')
+            .orElse('../Spark108-Fixes/build/embedded/spark108fixes.jar').get())
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand version: project.version
+    }
+}
+
+jar {
+    from 'LICENSE'
+}
