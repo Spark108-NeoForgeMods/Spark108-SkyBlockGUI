@@ -171,12 +171,9 @@ public class TeamEditScreen extends BaseScreen {
 
         this.addRenderableWidget(new SizeableCheckbox(this.x(CHECKBOX_X + 5), this.y(135), 10, this.team.allowsJoinRequests(), REQUEST_BASE.copy().append(this.team.allowsJoinRequests() ? ALLOWED : DISALLOWED), (checkbox, value) -> ToggleButtons.toggleState(TeamEditScreen.this.team, checkbox, REQUEST_BASE, ToggleButtons.Type.JOIN_REQUEST))).active = canEdit;
 
-        this.addRenderableWidget(Button.builder(ComponentBuilder.text("protection.territory"), b ->
-                        this.minecraft.setScreen(new IslandScreen(this.team, this, IslandScreen.Tab.TERRITORY)))
-                .bounds(this.x(LEFT_PADDING), this.y(154), 111, 20).build());
-        this.addRenderableWidget(Button.builder(ComponentBuilder.text("protection.settings"), b ->
-                        this.minecraft.setScreen(new IslandScreen(this.team, this, IslandScreen.Tab.SETTINGS)))
-                .bounds(this.x(125), this.y(154), 111, 20).build());
+        this.islandTab(IslandScreen.Tab.TERRITORY, 10, 81);
+        this.islandTab(IslandScreen.Tab.SETTINGS, 95, 78);
+        this.islandTab(IslandScreen.Tab.WORLD, 177, 59);
 
         if (this.team.hasPlayer(Minecraft.getInstance().player)) {
             Button leaveButton = this.addRenderableWidget(Button.builder(ComponentBuilder.button("leave_team"), button -> {
@@ -218,6 +215,12 @@ public class TeamEditScreen extends BaseScreen {
             this.addButton.active = false;
             this.removeButton.active = false;
         }
+    }
+
+    private void islandTab(IslandScreen.Tab tab, int left, int width) {
+        this.addRenderableWidget(Button.builder(tab.label(), b ->
+                        this.minecraft.setScreen(new IslandScreen(this.team, this, tab)))
+                .bounds(this.x(left), this.y(154), width, 20).build());
     }
 
     private static Component componentFromDirection(WorldUtil.SpawnDirection direction) {

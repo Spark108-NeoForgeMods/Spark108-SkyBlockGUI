@@ -13,26 +13,44 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
 import ru.spark108.skyblock.client.GameProfileCache;
 import ru.spark108.skyblock.data.SkyblockSavedData;
 import ru.spark108.skyblock.data.Team;
+import ru.spark108.skyblock.protection.IslandAccess;
 import ru.spark108.skyblock.protection.IslandPolicy;
+import ru.spark108.skyblock.world.IslandWorldSettings;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.awt.Color;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 /** Only the server changes island policy. The client always displays the last synchronized snapshot. */
 final class IslandScreen extends BaseScreen {
 
-    enum Tab { TERRITORY, SETTINGS, ACCESS }
+    enum Tab {
+        TERRITORY(77), SETTINGS(72), WORLD(53), ACCESS(58);
+
+        private final int width;
+
+        Tab(int width) {
+            this.width = width;
+        }
+
+        Component label() {
+            return IslandScreen.label(this.name().toLowerCase(Locale.ROOT));
+        }
+    }
 
     private static final List<List<String>> RULES = List.of(
             List.of("pvp", "explosions", "mob_griefing", "fire_spread", "hostile_spawns", "peaceful_spawns", "member_invites"),
@@ -41,6 +59,7 @@ final class IslandScreen extends BaseScreen {
     );
     private static final List<String> SECTIONS = List.of("island", "guests", "trusted");
     private static final List<String> LISTS = List.of("trusted", "banned", "transfer");
+    private static final List<String> WORLD_SECTIONS = List.of("climate", "biome");
     private static final Pattern TARGET = Pattern.compile("[a-zA-Z0-9_]{3,16}|[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}");
     private static final int PAGE_SIZE = 4;
     private static final int TEXT_COLOR = Color.DARK_GRAY.getRGB();
@@ -54,6 +73,8 @@ final class IslandScreen extends BaseScreen {
     private int pageCount;
     private int waitingTicks;
     private String input = "";
+    @Nullable private ResourceLocation worldDimension;
+    @Nullable private BiomePicker biomePicker;
 
     IslandScreen(Team team, TeamEditScreen parent, Tab initialTab) {
         super(Component.literal(team.getName()), 292, 232);
@@ -75,20 +96,29 @@ final class IslandScreen extends BaseScreen {
     @Override
     protected void init() {
         if (this.tab == Tab.ACCESS && !this.canEdit()) this.tab = Tab.TERRITORY;
+        this.worldDimension = this.islandDimension();
+        this.biomePicker = null;
+        int left = 10;
         for (Tab target : Tab.values()) {
-            Button button = this.button(10 + 92 * target.ordinal(), 25, 88, label(target.name().toLowerCase(Locale.ROOT)), () -> {
+            Button button = this.button(left, 25, target.width, target.label(), () -> {
                 this.tab = target;
                 this.selectSection(0);
             });
+            left += target.width + 4;
             button.active = this.tab != target && (target != Tab.ACCESS || this.canEdit());
             if (target == Tab.ACCESS && !this.canEdit()) button.setTooltip(Tooltip.create(label("owner_only")));
         }
-        if (this.tab != Tab.TERRITORY) {
-            List<String> sections = this.tab == Tab.SETTINGS ? SECTIONS : LISTS;
-            for (int i = 0; i < sections.size(); i++) {
-                int target = i;
-                this.button(10 + 92 * i, 47, 88, label(sections.get(i)), () -> this.selectSection(target)).active = this.section != i;
-            }
+        List<String> sections = switch (this.tab) {
+            case TERRITORY -> List.of();
+            case SETTINGS -> SECTIONS;
+            case WORLD -> this.worldDimension == null ? List.of() : WORLD_SECTIONS;
+            case ACCESS -> LISTS;
+        };
+        for (int i = 0; i < sections.size(); i++) {
+            int target = i;
+            int spacing = 276 / sections.size();
+            this.button(10 + spacing * i, 47, spacing - 4, label(sections.get(i)),
+                    () -> this.selectSection(target)).active = this.section != i;
         }
         if (this.tab == Tab.TERRITORY) {
             boolean ownIsland = this.team.hasPlayer(this.minecraft.player);
@@ -97,6 +127,11 @@ final class IslandScreen extends BaseScreen {
             this.button(148, 178, 134, label("limits"), () -> this.showInGame("limits")).active = ownIsland;
         }
         if (this.tab == Tab.SETTINGS) this.addSettings();
+        if (this.tab == Tab.WORLD && this.worldDimension != null) {
+            IslandWorldSettings settings = this.team.worldSettings(this.worldDimension);
+            if (this.section == 0) this.addClimate(settings);
+            else this.addBiomes(settings);
+        }
         if (this.tab == Tab.ACCESS) {
             this.addAccessControls();
             this.button(10, 204, 154, label("eject"), () -> this.confirm(label("confirm_eject"), "eject", "")).active = this.waitingTicks == 0;
@@ -127,6 +162,85 @@ final class IslandScreen extends BaseScreen {
             button.active = this.canEdit() && this.waitingTicks == 0;
             button.setTooltip(Tooltip.create(this.canEdit() ? label(key) : label("owner_only")));
         }
+    }
+
+    @Nullable
+    private ResourceLocation islandDimension() {
+        if (this.minecraft.level == null) return null;
+        ResourceLocation id = this.minecraft.level.dimension().location();
+        return this.team.getId().equals(IslandAccess.islandId(id)) ? id : null;
+    }
+
+    private void sendWorld(String action, String value) {
+        if (!this.canEdit() || this.waitingTicks != 0 || this.worldDimension == null
+                || !this.worldDimension.equals(this.islandDimension())) return;
+        if (this.biomePicker != null) this.page = this.biomePicker.page();
+        if (action.equals("time") || action.equals("reset")) this.input = "";
+        this.waitingTicks = 60;
+        SkyGUIs.getNetwork().changeIslandWorld(this.team.getId(), this.worldDimension, action, value);
+        this.rebuildWidgets();
+    }
+
+    private void addClimate(IslandWorldSettings settings) {
+        boolean edit = this.canEdit() && this.waitingTicks == 0;
+        var type = this.minecraft.level.dimensionType();
+        if (!type.hasFixedTime()) {
+            List<String> presets = List.of("day", "noon", "night", "midnight");
+            int[] ticks = {1000, 6000, 13000, 18000};
+            for (int i = 0; i < presets.size(); i++) {
+                String preset = presets.get(i);
+                this.button(10 + 69 * i, 83, 65, label(preset), () -> this.sendWorld("time", preset))
+                        .active = edit && settings.time() != ticks[i];
+            }
+            var time = new EditBox(this.font, this.x(11), this.y(106), 131, 16, label("ticks"));
+            time.setMaxLength(5);
+            time.setFilter(s -> s.matches("[0-9]{0,5}"));
+            time.setHint(label("ticks"));
+            time.setEditable(edit);
+            Button apply = this.button(148, 105, 65, label("apply"), () -> this.sendWorld("time", time.getValue()));
+            time.setResponder(value -> {
+                this.input = value;
+                int tick = value.isEmpty() ? -1 : Integer.parseInt(value);
+                apply.active = edit && tick >= 0 && tick < 24000 && tick != settings.time();
+            });
+            time.setValue(this.input);
+            this.addRenderableWidget(time);
+            this.button(217, 105, 65, label("reset"), () -> this.sendWorld("time", "reset"))
+                    .active = edit && settings.time() >= 0;
+        }
+        if (type.hasSkyLight() && !type.hasCeiling()) {
+            List<String> options = List.of("clear", "rain", "thunder", "reset");
+            for (int i = 0; i < options.size(); i++) {
+                String weather = options.get(i);
+                this.button(10 + 69 * i, 141, 65, label(weather), () -> this.sendWorld("weather", weather))
+                        .active = edit && !settings.weather().equals(weather);
+            }
+        }
+        ResourceLocation dimension = this.minecraft.level.dimension().location();
+        this.button(10, 178, 272, label("reset_world"), () -> this.minecraft.setScreen(new ConfirmScreen(approved -> {
+            this.minecraft.setScreen(this);
+            if (approved && dimension.equals(this.worldDimension)) this.sendWorld("reset", "");
+        }, label("reset_world_confirm"), label("reset_world_info"))))
+                .active = edit && !IslandWorldSettings.DEFAULT.equals(settings);
+    }
+
+    private void addBiomes(IslandWorldSettings settings) {
+        boolean edit = this.canEdit() && this.waitingTicks == 0;
+        this.button(200, 83, 82, label("reset"), () -> this.sendWorld("biome", "reset"))
+                .active = edit && settings.biome() != null;
+        this.biomePicker = new BiomePicker(this.font, this.x(10), this.y(104),
+                this.minecraft.level.registryAccess().registryOrThrow(Registries.BIOME).keySet(), settings.biome(),
+                edit, id -> this.sendWorld("biome", id.toString()), this::addRenderableWidget);
+        var search = new EditBox(this.font, this.x(11), this.y(84), 183, 16, label("find_biome"));
+        search.setMaxLength(256);
+        search.setHint(label("find_biome"));
+        search.setValue(this.input);
+        this.biomePicker.filter(this.input, this.page);
+        search.setResponder(value -> {
+            this.input = value;
+            this.biomePicker.filter(value, 0);
+        });
+        this.addRenderableWidget(search);
     }
 
     private void addAccessControls() {
@@ -208,7 +322,8 @@ final class IslandScreen extends BaseScreen {
         if (current == null || (!current.hasPlayer(this.minecraft.player)
                 && !PermissionBridge.has(this.minecraft.player, PermissionBridge.Node.ADMIN))) {
             this.minecraft.setScreen(new AllTeamsScreen());
-        } else if (current != this.team) {
+        } else if (current != this.team || !Objects.equals(this.worldDimension, this.islandDimension())) {
+            if (this.biomePicker != null) this.page = this.biomePicker.page();
             this.team = current;
             this.waitingTicks = 0;
             this.rebuildWidgets();
@@ -236,6 +351,7 @@ final class IslandScreen extends BaseScreen {
         this.center(g, TextHelper.shorten(this.font, this.team.getName(), 266), 10);
         switch (this.tab) {
             case TERRITORY -> this.renderTerritory(g);
+            case WORLD -> this.renderWorld(g);
             case SETTINGS -> {
                 List<String> keys = RULES.get(this.section);
                 for (int i = 0; i < keys.size(); i++) {
@@ -256,6 +372,30 @@ final class IslandScreen extends BaseScreen {
 
     private void center(GuiGraphics g, String text, int y) {
         g.drawString(this.font, text, this.centeredX(this.font.width(text)), this.y(y), TEXT_COLOR, false);
+    }
+
+    private void renderWorld(GuiGraphics g) {
+        if (this.worldDimension == null) {
+            this.center(g, label("visit_world").getString(), 115);
+            return;
+        }
+        IslandWorldSettings settings = this.team.worldSettings(this.worldDimension);
+        if (this.section == 1) {
+            String current = settings.biome() == null ? label("natural").getString() : BiomePicker.nameOf(settings.biome());
+            this.center(g, TextHelper.shorten(this.font, label("active_biome", current).getString(), 266), 71);
+            if (this.biomePicker != null) this.center(g, this.biomePicker.pageText(), 187);
+            return;
+        }
+        var type = this.minecraft.level.dimensionType();
+        int time = settings.time();
+        String clock = time < 0 ? label("natural").getString() : String.format(Locale.ROOT, "%02d:%02d (%d)",
+                (time / 1000 + 6) % 24, (time % 1000) * 60 / 1000, time);
+        this.center(g, (type.hasFixedTime() ? label("fixed_time") : label("time", clock)).getString(), 71);
+        String weather = settings.weather().equals("reset") ? "natural" : settings.weather();
+        this.center(g, (type.hasSkyLight() && !type.hasCeiling()
+                ? label("weather", label(weather)) : label("no_weather")).getString(), 129);
+        if (!this.canEdit()) this.center(g, label("world_viewer").getString(), 165);
+        else if (this.waitingTicks != 0) this.center(g, label("saving").getString(), 165);
     }
 
     private void renderTerritory(GuiGraphics g) {

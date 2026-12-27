@@ -10,6 +10,7 @@ import de.melanx.skyguis.util.LoadingResult;
 import de.melanx.skyguis.util.ToggleButtons;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -31,6 +32,7 @@ public class EasyNetwork extends NetworkX {
         // send to server
         this.register(new AnswerInvitation());
         this.register(new ChangeIslandProtection());
+        this.register(new ChangeIslandWorld());
         this.register(new CreateTeamScreenClick());
         this.register(new DeleteTeam());
         this.register(new EditSpawns());
@@ -55,7 +57,7 @@ public class EasyNetwork extends NetworkX {
 
     @Override
     protected String getVersion() {
-        return "13";
+        return "14";
     }
 
     public void handleCreateTeam(String name, String shape, Optional<Integer> paletteIndex, boolean allowVisits, boolean allowJoinRequests) {
@@ -140,6 +142,10 @@ public class EasyNetwork extends NetworkX {
 
     public void changeIslandProtection(UUID team, String action, String argument, boolean enabled) {
         PacketDistributor.sendToServer(new ChangeIslandProtection.Message(team, action, argument, enabled));
+    }
+
+    public void changeIslandWorld(UUID team, ResourceLocation dimension, String action, String value) {
+        PacketDistributor.sendToServer(new ChangeIslandWorld.Message(team, dimension, action, value));
     }
 
     public void updateSkyblockSavedData() {
