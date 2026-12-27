@@ -50,7 +50,7 @@ public class RequestToJoinTeam extends PacketHandler<RequestToJoinTeam.Message> 
             return;
         }
 
-        if (!team.allowsJoinRequests()) {
+        if (team.isSpawn() || team.policy().banned().contains(player.getUUID()) || !team.allowsJoinRequests()) {
             network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DISABLED_TEAM_JOIN_REQUEST);
             return;
         }

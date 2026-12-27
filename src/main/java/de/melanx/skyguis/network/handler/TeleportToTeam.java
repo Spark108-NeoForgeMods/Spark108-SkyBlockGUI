@@ -6,6 +6,7 @@ import ru.spark108.skyblock.data.SafeIslandDeletion;
 import ru.spark108.skyblock.data.SkyblockSavedData;
 import ru.spark108.skyblock.data.Team;
 import ru.spark108.skyblock.events.SkyblockHooks;
+import ru.spark108.skyblock.events.SkyblockTeleportEvent;
 import ru.spark108.skyblock.permissions.PermissionManager;
 import de.melanx.skyguis.permissions.PermissionBridge;
 import ru.spark108.skyblock.util.RandomUtility;
@@ -52,11 +53,17 @@ public class TeleportToTeam extends PacketHandler<TeleportToTeam.Message> {
             network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_TEAM_NOT_EXIST);
             return;
         }
-        if (msg.teleportType == SkyMeta.TeleportType.HOME && !team.hasPlayer(player) && !PermissionBridge.has(player, PermissionBridge.Node.ADMIN)) {
+        if (msg.teleportType == SkyMeta.TeleportType.HOME && (team.isSpawn() || !team.hasPlayer(player))) {
             network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DISABLED_TELEPORT_HOME);
             return;
         }
         if (msg.teleportType == SkyMeta.TeleportType.SPAWN && !team.isSpawn()) {
+            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DENIED_TELEPORT_TO_SPAWN);
+            return;
+        }
+        if (msg.teleportType == SkyMeta.TeleportType.VISIT
+                && (team.isSpawn() || team.hasPlayer(player) || !PermissionBridge.canVisit(player, team))) {
+            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DISABLED_VISIT_TEAM);
             return;
         }
 
@@ -65,7 +72,7 @@ public class TeleportToTeam extends PacketHandler<TeleportToTeam.Message> {
             return;
         }
 
-        if (!PermissionBridge.INSTANCE.hasPermission(player, PermissionManager.Permission.TELEPORT_ACROSS_DIMENSIONS) && level != data.getLevel()) {
+        if (!PermissionBridge.INSTANCE.hasPermission(player, PermissionManager.Permission.TELEPORT_ACROSS_DIMENSIONS) && level != team.getLevel()) {
             network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_TELEPORT_ACROSS_DIMENSIONS);
             return;
         }
@@ -97,65 +104,29 @@ public class TeleportToTeam extends PacketHandler<TeleportToTeam.Message> {
         }
 
         if (!PermissionBridge.INSTANCE.mayBypassLimitation(player) && !data.getOrCreateMetaInfo(player).canTeleport(msg.teleportType, level.getGameTime())) {
+            long cooldown = switch (msg.teleportType) {
+                case SPAWN -> PermissionsConfig.Teleports.Cooldowns.spawnCooldown;
+                case HOME -> PermissionsConfig.Teleports.Cooldowns.homeCooldown;
+                case VISIT -> PermissionsConfig.Teleports.Cooldowns.visitCooldown;
+            };
+            long elapsed = level.getGameTime() - data.getOrCreateMetaInfo(player).getLastTeleport(msg.teleportType);
             network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_COOLDOWN.apply(
-                    RandomUtility.formattedCooldown(PermissionsConfig.Teleports.Cooldowns.spawnCooldown - (level.getGameTime() - data.getOrCreateMetaInfo(player).getLastTeleport(SkyMeta.TeleportType.SPAWN))
-                    )));
+                    RandomUtility.formattedCooldown(cooldown - elapsed)));
             return;
         }
 
-        switch (msg.teleportType) {
-            case SPAWN -> {
-                switch (SkyblockHooks.onTeleportToSpawn(player, team)) {
-                    case DENY -> {
-                        network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DENIED_TELEPORT_TO_SPAWN);
-                        return;
-                    }
-                    case DEFAULT -> {
-                        if (!PermissionBridge.INSTANCE.hasPermission(player, PermissionManager.Permission.TELEPORT_TO_SPAWN)) {
-                            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DISABLED_TELEPORT_SPAWN);
-                            return;
-                        }
-                    }
-                }
-            }
-            case HOME -> {
-                switch (SkyblockHooks.onTeleportHome(player, team)) {
-                    case DENY -> {
-                        network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DENIED_TELEPORT_HOME);
-                        return;
-                    }
-                    case DEFAULT -> {
-                        if (!PermissionBridge.INSTANCE.hasPermission(player, PermissionManager.Permission.TELEPORT_HOME)) {
-                            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DISABLED_TELEPORT_HOME);
-                            return;
-                        }
-                    }
-                }
-            }
-            case VISIT -> {
-                switch (SkyblockHooks.onTeleportToVisit(player, team)) {
-                    case DENY -> {
-                        network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DENIED_VISIT_TEAM);
-                        return;
-                    }
-                    case DEFAULT -> {
-                        if (team.hasPlayer(player)) {
-                            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_VISIT_OWN_TEAM);
-                            return;
-                        }
-
-                        if (!PermissionBridge.INSTANCE.hasPermission(player, PermissionManager.Permission.TELEPORT_TO_VISITING_ISLAND)) {
-                            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DISABLED_TEAM_VISIT);
-                            return;
-                        }
-
-                        if (!team.allowsVisits() && !PermissionBridge.has(player, PermissionBridge.Node.ADMIN)) {
-                            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DISABLED_VISIT_TEAM);
-                            return;
-                        }
-                    }
-                }
-            }
+        SkyblockTeleportEvent.Result decision = switch (msg.teleportType) {
+            case SPAWN -> SkyblockHooks.onTeleportToSpawn(player, team);
+            case HOME -> SkyblockHooks.onTeleportHome(player, team);
+            case VISIT -> SkyblockHooks.onTeleportToVisit(player, team);
+        };
+        if (decision == SkyblockTeleportEvent.Result.DENY) {
+            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, switch (msg.teleportType) {
+                case SPAWN -> SkyComponents.DENIED_TELEPORT_TO_SPAWN;
+                case HOME -> SkyComponents.DENIED_TELEPORT_HOME;
+                case VISIT -> SkyComponents.DENIED_VISIT_TEAM;
+            });
+            return;
         }
 
         if (!PermissionBridge.INSTANCE.mayBypassLimitation(player)) {

@@ -43,12 +43,17 @@ public class AnswerInvitation extends PacketHandler<AnswerInvitation.Message> {
                     return;
                 }
 
+                if (team.isSpawn() || team.policy().banned().contains(player.getUUID())) {
+                    network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DENIED_ACCEPT_INVITATIONS);
+                    return;
+                }
+
                 if (data.hasPlayerTeam(player)) {
                     network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_USER_HAS_TEAM);
                     return;
                 }
 
-                if (!data.hasInvites(player)) {
+                if (!data.hasInviteFrom(team, player)) {
                     network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_NO_INVITATIONS);
                     return;
                 }
@@ -80,7 +85,7 @@ public class AnswerInvitation extends PacketHandler<AnswerInvitation.Message> {
                     return;
                 }
 
-                if (!data.hasInvites(player)) {
+                if (!data.hasInviteFrom(team, player)) {
                     network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_NO_INVITATIONS);
                     return;
                 }

@@ -1,6 +1,8 @@
 package de.melanx.skyguis.permissions;
 
+import ru.spark108.skyblock.data.Team;
 import ru.spark108.skyblock.permissions.PermissionManager;
+import ru.spark108.skyblock.protection.IslandAccess;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
@@ -55,14 +57,26 @@ public final class PermissionBridge {
         return LuckPermsAccess.has(player, node.key);
     }
 
-    public static boolean canManage(ServerPlayer player, ru.spark108.skyblock.data.Team team, Node action) {
-        return has(player, Node.ADMIN) || (team.hasPlayer(player) && has(player, action));
+    public static boolean canManage(Player player, Team team, Node action) {
+        if (team.isSpawn()) return false;
+        if (has(player, Node.ADMIN)) return true;
+        if (!team.hasPlayer(player) || !has(player, action)) return false;
+        return team.policy().isOwner(player.getUUID())
+                || (action == Node.INVITES && team.policy().enabled("member_invites"));
+    }
+
+    public static boolean canVisit(Player player, Team team) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            return IslandAccess.canVisit(serverPlayer, team);
+        }
+        return has(player, Node.ISLAND_BYPASS) || (!team.policy().banned().contains(player.getUUID())
+                && (team.allowsVisits() || team.policy().trusted().contains(player.getUUID())));
     }
 
     public static int snapshot(ServerPlayer player) {
         int mask = 0;
         for (Node node : Node.values()) {
-            if (has(player, node)) {
+            if (node == Node.ISLAND_BYPASS ? IslandAccess.bypass(player) : has(player, node)) {
                 mask |= node.mask();
             }
         }
@@ -87,7 +101,8 @@ public final class PermissionBridge {
         LEAVE("ru.spark108.skyblockgui.team.leave"),
         DELETE("ru.spark108.skyblockgui.team.delete"),
         EDIT_SPAWNS("ru.spark108.skyblockgui.team.spawns"),
-        ADMIN("ru.spark108.skyblockgui.admin");
+        ADMIN("ru.spark108.skyblockgui.admin"),
+        ISLAND_BYPASS("ru.spark108.skyblock.admin.bypass");
 
         private final String key;
 

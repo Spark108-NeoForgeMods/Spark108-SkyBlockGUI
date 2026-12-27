@@ -11,6 +11,7 @@ import ru.spark108.skyblock.util.SkyComponents;
 import ru.spark108.skyblock.util.WorldUtil;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.network.EasyNetwork;
+import de.melanx.skyguis.util.ComponentBuilder;
 import de.melanx.skyguis.util.LoadingResult;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -42,6 +43,10 @@ public class LeaveTeam extends PacketHandler<LeaveTeam.Message> {
 
         if (team == null) {
             network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_USER_HAS_NO_TEAM);
+            return;
+        }
+        if (team.policy().isOwner(player.getUUID())) {
+            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, ComponentBuilder.text("protection.owner_leave"));
             return;
         }
         if (!msg.player().equals(player.getUUID())) {

@@ -4,6 +4,7 @@ import ru.spark108.skyblock.config.common.PermissionsConfig;
 import ru.spark108.skyblock.config.common.SpawnConfig;
 import ru.spark108.skyblock.data.SkyblockSavedData;
 import ru.spark108.skyblock.data.Team;
+import ru.spark108.skyblock.protection.IslandAccess;
 import ru.spark108.skyblock.data.TemplateData;
 import ru.spark108.skyblock.events.SkyblockHooks;
 import ru.spark108.skyblock.events.SkyblockManageTeamEvent;
@@ -60,7 +61,7 @@ public class EditSpawns extends PacketHandler<EditSpawns.Message> {
         switch (msg.editSpawnsType) {
             // handle adding spawns
             case ADD -> {
-                if (level != team.getLevel()) {
+                if (level != team.getLevel() || level.isOutsideBuildHeight(msg.pos) || !IslandAccess.bounds(team).contains(msg.pos)) {
                     network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_WRONG_POSITION);
                     return;
                 }

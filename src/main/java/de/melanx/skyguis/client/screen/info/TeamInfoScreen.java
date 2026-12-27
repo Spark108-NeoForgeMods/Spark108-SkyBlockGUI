@@ -35,7 +35,7 @@ public class TeamInfoScreen extends BaseScreen {
     private static final MutableComponent REQUEST_TO_JOIN = ComponentBuilder.text("request_to_join");
     private static final MutableComponent REQUESTED_TO_JOIN = ComponentBuilder.text("requested_to_join").withStyle(ChatFormatting.GREEN);
 
-    private final Team team;
+    private Team team;
     private final BaseScreen prev;
     private Button visitButton;
 
@@ -51,7 +51,9 @@ public class TeamInfoScreen extends BaseScreen {
                 .bounds(this.x(10), this.y(30), 110, 20)
                 .build();
         //noinspection DataFlowIssue
-        if (SkyblockSavedData.get(Minecraft.getInstance().level).hasPlayerTeam(this.minecraft.player)) {
+        if (this.team.policy().banned().contains(this.minecraft.player.getUUID())) {
+            joinButton.setTooltip(Tooltip.create(TEAM_JOIN_REQUESTS));
+        } else if (SkyblockSavedData.get(Minecraft.getInstance().level).hasPlayerTeam(this.minecraft.player)) {
             joinButton.setTooltip(Tooltip.create(USER_HAS_TEAM));
         } else if (!PermissionBridge.INSTANCE.hasPermission(this.minecraft.player, PermissionManager.Permission.TEAM_HANDLE_JOIN_REQUESTS)) {
             joinButton.setTooltip(Tooltip.create(CONFIG_SELF_MANAGEMENT));
@@ -59,7 +61,7 @@ public class TeamInfoScreen extends BaseScreen {
             joinButton.setTooltip(Tooltip.create(TEAM_JOIN_REQUESTS));
         }
 
-        joinButton.active = PermissionBridge.INSTANCE.hasPermission(this.minecraft.player, PermissionManager.Permission.TEAM_HANDLE_JOIN_REQUESTS) && this.team.allowsJoinRequests() && !this.alreadySentJoinRequest() && !SkyblockSavedData.get(Minecraft.getInstance().level).hasPlayerTeam(this.minecraft.player);
+        joinButton.active = !this.team.policy().banned().contains(this.minecraft.player.getUUID()) && PermissionBridge.INSTANCE.hasPermission(this.minecraft.player, PermissionManager.Permission.TEAM_HANDLE_JOIN_REQUESTS) && this.team.allowsJoinRequests() && !this.alreadySentJoinRequest() && !SkyblockSavedData.get(Minecraft.getInstance().level).hasPlayerTeam(this.minecraft.player);
         this.addRenderableWidget(joinButton);
 
         this.visitButton = Button.builder(VISIT_TEAM, button -> SkyGUIs.getNetwork().teleportToTeam(this.team, SkyMeta.TeleportType.VISIT))
@@ -69,11 +71,11 @@ public class TeamInfoScreen extends BaseScreen {
         if (!PermissionBridge.INSTANCE.mayBypassLimitation(this.minecraft.player)) {
             if (!PermissionBridge.INSTANCE.hasPermission(this.minecraft.player, PermissionManager.Permission.TELEPORT_TO_VISITING_ISLAND)) {
                 this.visitButton.setTooltip(Tooltip.create(CONFIG_ALLOW_VISITS));
-            } else if (!this.team.allowsVisits()) {
+            } else if (!PermissionBridge.canVisit(this.minecraft.player, this.team)) {
                 this.visitButton.setTooltip(Tooltip.create(TEAM_ALLOW_VISITS));
             }
         }
-        this.visitButton.active = PermissionBridge.INSTANCE.hasPermission(this.minecraft.player, PermissionManager.Permission.TELEPORT_TO_VISITING_ISLAND) && (PermissionBridge.INSTANCE.mayBypassLimitation(this.minecraft.player) || this.team.allowsVisits());
+        this.visitButton.active = PermissionBridge.INSTANCE.hasPermission(this.minecraft.player, PermissionManager.Permission.TELEPORT_TO_VISITING_ISLAND) && PermissionBridge.canVisit(this.minecraft.player, this.team);
         this.addRenderableWidget(this.visitButton);
 
         this.addRenderableWidget(Button.builder(PREV_SCREEN_COMPONENT, button -> Minecraft.getInstance().setScreen(this.prev))
@@ -95,6 +97,21 @@ public class TeamInfoScreen extends BaseScreen {
         //noinspection DataFlowIssue
         SkyblockSavedData data = SkyblockSavedData.get(level);
         Player player = this.minecraft.player;
+        Team snapshot = data.getTeam(this.team.getId());
+        if (snapshot == null || snapshot.hasPlayer(player)) {
+            this.minecraft.setScreen(this.prev);
+            return;
+        }
+        if (snapshot != this.team) {
+            this.team = snapshot;
+            this.rebuildWidgets();
+        }
+
+        if (!PermissionBridge.canVisit(player, this.team)) {
+            this.visitButton.setTooltip(Tooltip.create(TEAM_ALLOW_VISITS));
+            this.visitButton.active = false;
+            return;
+        }
 
         if (PermissionBridge.INSTANCE.mayBypassLimitation(player)) {
             this.visitButton.setTooltip(null);
@@ -102,7 +119,7 @@ public class TeamInfoScreen extends BaseScreen {
             return;
         }
 
-        if (!PermissionBridge.INSTANCE.hasPermission(player, PermissionManager.Permission.TELEPORT_TO_VISITING_ISLAND) || !this.team.allowsVisits()) {
+        if (!PermissionBridge.INSTANCE.hasPermission(player, PermissionManager.Permission.TELEPORT_TO_VISITING_ISLAND)) {
             return;
         }
 

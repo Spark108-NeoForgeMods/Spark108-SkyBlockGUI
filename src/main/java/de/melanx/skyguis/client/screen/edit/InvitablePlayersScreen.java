@@ -96,7 +96,7 @@ public class InvitablePlayersScreen extends PlayerListScreen {
 
         SkyblockSavedData data = SkyblockSavedData.get(level);
         for (UUID id : player.connection.getOnlinePlayerIds()) {
-            if (!data.hasPlayerTeam(id) && !data.hasInviteFrom(team, id)) {
+            if (!data.hasPlayerTeam(id) && !data.hasInviteFrom(team, id) && !team.policy().banned().contains(id)) {
                 ids.add(id);
             }
         }

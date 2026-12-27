@@ -48,13 +48,13 @@ public class HandleJoinRequests extends PacketHandler<HandleJoinRequests.Message
             if (applicant == null) continue;
 
             if (msg.accept) {
-                if (data.hasPlayerTeam(applicant)) {
+                if (data.hasPlayerTeam(applicant) || team.policy().banned().contains(id)) {
                     team.removeJoinRequest(id);
                     continue;
                 }
                 SkyblockJoinRequestEvent.AcceptRequest event = SkyblockHooks.onAcceptJoinRequest(actor, applicant, team);
                 if (event.getResult() == SkyblockJoinRequestEvent.Result.DENY) continue;
-                data.addPlayerToTeam(team, applicant);
+                if (!data.addPlayerToTeam(team, applicant)) continue;
                 team.removeJoinRequest(id);
                 WorldUtil.teleportToIsland(applicant, team);
             } else {

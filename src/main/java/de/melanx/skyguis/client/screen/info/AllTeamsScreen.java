@@ -64,10 +64,10 @@ public class AllTeamsScreen extends BaseScreen {
             ResourceLocation.withDefaultNamespace("notification/more")
     };
 
-    private final SkyblockSavedData data;
+    private SkyblockSavedData data;
     private final List<Team> teams = new ArrayList<>();
-    private final Team playerTeam;
-    private final boolean hasInvites;
+    private Team playerTeam;
+    private boolean hasInvites;
     private ScrollbarWidget scrollbar;
     private Button yourTeamButton;
     private Button teleportHome;
@@ -273,6 +273,15 @@ public class AllTeamsScreen extends BaseScreen {
     public void tick() {
         super.tick();
 
+        if (this.minecraft.level == null || this.minecraft.player == null) return;
+        SkyblockSavedData snapshot = SkyblockSavedData.get(this.minecraft.level);
+        if (snapshot != this.data && snapshot.getSpawnOption().isPresent()) {
+            this.data = snapshot;
+            this.playerTeam = snapshot.getTeamFromPlayer(this.minecraft.player);
+            this.hasInvites = snapshot.hasInvites(this.minecraft.player);
+            this.rebuildWidgets();
+        }
+
         if (this.visitAllowedTeams != null && this.joinRequestsAllowedTeams != null && this.hideEmptyTeams != null && this.sortOrderButton != null && this.invertSort != null) {
             boolean showFilter = this.filterText.isOpen();
             this.visitAllowedTeams.visible = showFilter;
@@ -323,7 +332,7 @@ public class AllTeamsScreen extends BaseScreen {
                 return true;
             }
 
-            return !this.visitAllowedTeams.selected || team.allowsVisits();
+            return !this.visitAllowedTeams.selected || PermissionBridge.canVisit(this.minecraft.player, team);
         };
 
         Predicate<Team> joinRequestsAllowed = team -> {
@@ -331,7 +340,7 @@ public class AllTeamsScreen extends BaseScreen {
                 return true;
             }
 
-            return !this.joinRequestsAllowedTeams.selected || team.allowsJoinRequests();
+            return !this.joinRequestsAllowedTeams.selected || (team.allowsJoinRequests() && !team.policy().banned().contains(this.minecraft.player.getUUID()));
         };
 
         Predicate<Team> hideEmptyTeams = team -> {

@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import ru.spark108.skyblock.client.SizeableCheckbox;
 import ru.spark108.skyblock.data.Team;
 import de.melanx.skyguis.SkyGUIs;
+import de.melanx.skyguis.permissions.PermissionBridge;
 import de.melanx.skyguis.client.screen.BaseScreen;
 import de.melanx.skyguis.client.screen.base.list.PlayerListScreen;
 import de.melanx.skyguis.client.screen.info.AllTeamsScreen;
@@ -40,7 +41,7 @@ public class TeamPlayersScreen extends PlayerListScreen {
     @Override
     protected void init() {
         this.kickButton = this.addRenderableWidget(Button.builder(ComponentBuilder.text("kick"), (button -> {
-                    Set<UUID> removalIds = this.getSelectedValues().stream().map(GameProfile::getId).collect(Collectors.toSet());
+                    Set<UUID> removalIds = this.removablePlayers();
                     Minecraft.getInstance().pushGuiLayer(new YouSureScreen(this, ComponentBuilder.text("you_sure_kick", removalIds.size()), () -> {
                         SkyGUIs.getNetwork().handleKickPlayers(this.team.getName(), removalIds);
                         //noinspection DataFlowIssue
@@ -70,9 +71,15 @@ public class TeamPlayersScreen extends PlayerListScreen {
         guiGraphics.drawString(this.font, ComponentBuilder.text("selected_amount", this.selectedAmount), this.x(28), this.y(35), Color.DARK_GRAY.getRGB(), false);
     }
 
+    private Set<UUID> removablePlayers() {
+        return this.getSelectedValues().stream().map(GameProfile::getId)
+                .filter(id -> !this.team.policy().isOwner(id)).collect(Collectors.toSet());
+    }
+
     public void updateButtons() {
-        Set<UUID> selectedIds = this.getSelectedValues().stream().map(GameProfile::getId).collect(Collectors.toSet());
-        this.kickButton.active = !selectedIds.isEmpty();
+        Set<UUID> selectedIds = this.removablePlayers();
+        this.kickButton.active = !selectedIds.isEmpty()
+                && PermissionBridge.canManage(this.minecraft.player, this.team, PermissionBridge.Node.MEMBERS);
         this.selectAll.selected = this.allSelected();
         this.selectedAmount = selectedIds.size();
     }

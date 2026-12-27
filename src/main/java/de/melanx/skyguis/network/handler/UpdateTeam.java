@@ -28,7 +28,6 @@ import org.moddingx.libx.network.PacketHandler;
 import javax.annotation.Nonnull;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public class UpdateTeam extends PacketHandler<UpdateTeam.Message> {
 
@@ -50,13 +49,14 @@ public class UpdateTeam extends PacketHandler<UpdateTeam.Message> {
             network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_TEAM_NOT_EXIST);
             return;
         }
-        if (!PermissionBridge.canManage(player, team, PermissionBridge.Node.MEMBERS)) {
+        if (!PermissionBridge.canManage(player, team, PermissionBridge.Node.MEMBERS)
+                || msg.players.isEmpty() || msg.players.stream().anyMatch(id -> !team.hasPlayer(id) || team.policy().isOwner(id))) {
             network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, ComponentBuilder.text("missing_permissions"));
             return;
         }
 
         PlayerList playerList = level.getServer().getPlayerList();
-        Pair<Boolean, Set<ServerPlayer>> result = SkyblockHooks.onManageRemoveFromTeam(player.createCommandSourceStack(), team, msg.players.stream().map(playerList::getPlayer).collect(Collectors.toList()));
+        Pair<Boolean, Set<ServerPlayer>> result = SkyblockHooks.onManageRemoveFromTeam(player.createCommandSourceStack(), team, msg.players.stream().map(playerList::getPlayer).filter(java.util.Objects::nonNull).toList());
         if (result.getLeft()) {
             network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.DENIED_REMOVE_PLAYERS_FROM_TEAM);
             return;
