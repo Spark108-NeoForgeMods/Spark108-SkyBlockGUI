@@ -1,6 +1,6 @@
 package de.melanx.skyguis.network.handler;
 
-import de.melanx.skyblockbuilder.SkyblockBuilder;
+import ru.spark108.skyblock.SkyBlock;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.permissions.PermissionBridge;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,7 +27,7 @@ public class UpdateSkyblockSavedData extends PacketHandler<UpdateSkyblockSavedDa
     public void handle(Message msg, IPayloadContext ctx) {
         ServerPlayer player = (ServerPlayer) ctx.player();
         if (PermissionBridge.has(player, PermissionBridge.Node.OPEN)) {
-            SkyblockBuilder.getNetwork().updateData(player, null);
+            SkyBlock.getNetwork().updateData(player, null);
         }
     }
 

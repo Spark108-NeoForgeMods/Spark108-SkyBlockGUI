@@ -1,7 +1,7 @@
 package de.melanx.skyguis.network.handler;
 
-import de.melanx.skyblockbuilder.data.SkyblockSavedData;
-import de.melanx.skyblockbuilder.data.Team;
+import ru.spark108.skyblock.data.SkyblockSavedData;
+import ru.spark108.skyblock.data.Team;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.permissions.PermissionBridge;
 import de.melanx.skyguis.util.ToggleButtons;

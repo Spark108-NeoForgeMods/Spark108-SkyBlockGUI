@@ -1,6 +1,6 @@
 package de.melanx.skyguis.permissions;
 
-import de.melanx.skyblockbuilder.permissions.PermissionManager;
+import ru.spark108.skyblock.permissions.PermissionManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
@@ -55,7 +55,7 @@ public final class PermissionBridge {
         return LuckPermsAccess.has(player, node.key);
     }
 
-    public static boolean canManage(ServerPlayer player, de.melanx.skyblockbuilder.data.Team team, Node action) {
+    public static boolean canManage(ServerPlayer player, ru.spark108.skyblock.data.Team team, Node action) {
         return has(player, Node.ADMIN) || (team.hasPlayer(player) && has(player, action));
     }
 

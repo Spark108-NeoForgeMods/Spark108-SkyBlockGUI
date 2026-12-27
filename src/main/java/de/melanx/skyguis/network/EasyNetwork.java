@@ -1,10 +1,10 @@
 package de.melanx.skyguis.network;
 
-import de.melanx.skyblockbuilder.data.SkyMeta;
-import de.melanx.skyblockbuilder.data.SkyblockSavedData;
-import de.melanx.skyblockbuilder.data.Team;
-import de.melanx.skyblockbuilder.template.TemplateLoader;
-import de.melanx.skyblockbuilder.util.WorldUtil;
+import ru.spark108.skyblock.data.SkyMeta;
+import ru.spark108.skyblock.data.SkyblockSavedData;
+import ru.spark108.skyblock.data.Team;
+import ru.spark108.skyblock.template.TemplateLoader;
+import ru.spark108.skyblock.util.WorldUtil;
 import de.melanx.skyguis.network.handler.*;
 import de.melanx.skyguis.util.LoadingResult;
 import de.melanx.skyguis.util.ToggleButtons;

@@ -1,8 +1,8 @@
 package de.melanx.skyguis.client.screen.edit;
 
 import com.google.common.collect.Lists;
-import de.melanx.skyblockbuilder.data.SkyblockSavedData;
-import de.melanx.skyblockbuilder.data.Team;
+import ru.spark108.skyblock.data.SkyblockSavedData;
+import ru.spark108.skyblock.data.Team;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.client.screen.base.list.PlayerListScreen;
 import de.melanx.skyguis.client.screen.base.list.TeamListScreen;

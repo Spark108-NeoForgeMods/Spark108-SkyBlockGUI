@@ -1,10 +1,10 @@
 package de.melanx.skyguis.network.handler;
 
 import com.google.common.collect.Sets;
-import de.melanx.skyblockbuilder.commands.invitation.InviteCommand;
-import de.melanx.skyblockbuilder.data.SkyblockSavedData;
-import de.melanx.skyblockbuilder.data.Team;
-import de.melanx.skyblockbuilder.util.SkyComponents;
+import ru.spark108.skyblock.commands.invitation.InviteCommand;
+import ru.spark108.skyblock.data.SkyblockSavedData;
+import ru.spark108.skyblock.data.Team;
+import ru.spark108.skyblock.util.SkyComponents;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.network.EasyNetwork;
 import de.melanx.skyguis.permissions.PermissionBridge;

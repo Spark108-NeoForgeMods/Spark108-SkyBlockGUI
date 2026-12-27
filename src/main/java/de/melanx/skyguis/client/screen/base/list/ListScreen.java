@@ -3,7 +3,7 @@ package de.melanx.skyguis.client.screen.base.list;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.mojang.blaze3d.vertex.PoseStack;
-import de.melanx.skyblockbuilder.client.SizeableCheckbox;
+import ru.spark108.skyblock.client.SizeableCheckbox;
 import de.melanx.skyguis.client.screen.BaseScreen;
 import de.melanx.skyguis.client.widget.RenderArea;
 import de.melanx.skyguis.client.widget.ScrollbarWidget;

@@ -1,9 +1,10 @@
 package de.melanx.skyguis.network.handler;
 
-import de.melanx.skyblockbuilder.data.SkyblockSavedData;
-import de.melanx.skyblockbuilder.data.Team;
-import de.melanx.skyblockbuilder.events.SkyblockHooks;
-import de.melanx.skyblockbuilder.util.SkyComponents;
+import ru.spark108.skyblock.data.SafeIslandDeletion;
+import ru.spark108.skyblock.data.SkyblockSavedData;
+import ru.spark108.skyblock.data.Team;
+import ru.spark108.skyblock.events.SkyblockHooks;
+import ru.spark108.skyblock.util.SkyComponents;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.network.EasyNetwork;
 import de.melanx.skyguis.permissions.PermissionBridge;
@@ -17,7 +18,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.HandlerThread;
 import org.moddingx.libx.network.PacketHandler;
-import ru.spark108.fixes.skyblock.SafeIslandDeletion;
 
 import javax.annotation.Nonnull;
 import java.util.UUID;
@@ -35,6 +35,10 @@ public class DeleteTeam extends PacketHandler<DeleteTeam.Message> {
         ServerPlayer player = (ServerPlayer) ctx.player();
         EasyNetwork network = SkyGUIs.getNetwork();
         SkyblockSavedData data = SkyblockSavedData.get(player.level());
+        if (SafeIslandDeletion.isPending(msg.team())) {
+            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, ComponentBuilder.text("delete_pending"));
+            return;
+        }
         Team team = data.getTeam(msg.team());
 
         if (team == null || team.isSpawn()) {
@@ -50,11 +54,10 @@ public class DeleteTeam extends PacketHandler<DeleteTeam.Message> {
             return;
         }
 
-        SafeIslandDeletion.ScheduleResult result = SafeIslandDeletion.schedule(player, team);
-        switch (result) {
-            case SCHEDULED -> network.handleLoadingResult(ctx, LoadingResult.Status.SUCCESS, ComponentBuilder.text("delete_scheduled"));
-            case ALREADY_PENDING -> network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, ComponentBuilder.text("delete_pending"));
-            case INVALID -> network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_TEAM_NOT_EXIST);
+        if (data.deleteTeam(team.getId(), player)) {
+            network.handleLoadingResult(ctx, LoadingResult.Status.SUCCESS, ComponentBuilder.text("delete_scheduled"));
+        } else {
+            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_TEAM_NOT_EXIST);
         }
     }
 

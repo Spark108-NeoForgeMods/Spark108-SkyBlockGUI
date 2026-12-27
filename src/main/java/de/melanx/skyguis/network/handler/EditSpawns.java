@@ -1,16 +1,16 @@
 package de.melanx.skyguis.network.handler;
 
-import de.melanx.skyblockbuilder.config.common.PermissionsConfig;
-import de.melanx.skyblockbuilder.config.common.SpawnConfig;
-import de.melanx.skyblockbuilder.data.SkyblockSavedData;
-import de.melanx.skyblockbuilder.data.Team;
-import de.melanx.skyblockbuilder.data.TemplateData;
-import de.melanx.skyblockbuilder.events.SkyblockHooks;
-import de.melanx.skyblockbuilder.events.SkyblockManageTeamEvent;
-import de.melanx.skyblockbuilder.permissions.PermissionManager;
+import ru.spark108.skyblock.config.common.PermissionsConfig;
+import ru.spark108.skyblock.config.common.SpawnConfig;
+import ru.spark108.skyblock.data.SkyblockSavedData;
+import ru.spark108.skyblock.data.Team;
+import ru.spark108.skyblock.data.TemplateData;
+import ru.spark108.skyblock.events.SkyblockHooks;
+import ru.spark108.skyblock.events.SkyblockManageTeamEvent;
+import ru.spark108.skyblock.permissions.PermissionManager;
 import de.melanx.skyguis.permissions.PermissionBridge;
-import de.melanx.skyblockbuilder.util.SkyComponents;
-import de.melanx.skyblockbuilder.util.WorldUtil;
+import ru.spark108.skyblock.util.SkyComponents;
+import ru.spark108.skyblock.util.WorldUtil;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.network.EasyNetwork;
 import de.melanx.skyguis.util.LoadingResult;

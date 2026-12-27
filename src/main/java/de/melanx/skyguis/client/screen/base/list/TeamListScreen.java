@@ -1,7 +1,7 @@
 package de.melanx.skyguis.client.screen.base.list;
 
 import com.google.common.collect.Lists;
-import de.melanx.skyblockbuilder.data.Team;
+import ru.spark108.skyblock.data.Team;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;

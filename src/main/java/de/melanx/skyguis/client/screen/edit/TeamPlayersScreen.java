@@ -1,8 +1,8 @@
 package de.melanx.skyguis.client.screen.edit;
 
 import com.mojang.authlib.GameProfile;
-import de.melanx.skyblockbuilder.client.SizeableCheckbox;
-import de.melanx.skyblockbuilder.data.Team;
+import ru.spark108.skyblock.client.SizeableCheckbox;
+import ru.spark108.skyblock.data.Team;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.client.screen.BaseScreen;
 import de.melanx.skyguis.client.screen.base.list.PlayerListScreen;

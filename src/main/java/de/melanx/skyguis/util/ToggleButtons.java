@@ -1,6 +1,6 @@
 package de.melanx.skyguis.util;
 
-import de.melanx.skyblockbuilder.data.Team;
+import ru.spark108.skyblock.data.Team;
 import de.melanx.skyguis.SkyGUIs;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractWidget;

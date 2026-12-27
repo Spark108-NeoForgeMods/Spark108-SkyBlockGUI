@@ -1,17 +1,19 @@
 package de.melanx.skyguis.network.handler;
 
-import de.melanx.skyblockbuilder.config.common.PermissionsConfig;
-import de.melanx.skyblockbuilder.data.SkyMeta;
-import de.melanx.skyblockbuilder.data.SkyblockSavedData;
-import de.melanx.skyblockbuilder.data.Team;
-import de.melanx.skyblockbuilder.events.SkyblockHooks;
-import de.melanx.skyblockbuilder.permissions.PermissionManager;
+import ru.spark108.skyblock.config.common.PermissionsConfig;
+import ru.spark108.skyblock.data.SkyMeta;
+import ru.spark108.skyblock.data.SafeIslandDeletion;
+import ru.spark108.skyblock.data.SkyblockSavedData;
+import ru.spark108.skyblock.data.Team;
+import ru.spark108.skyblock.events.SkyblockHooks;
+import ru.spark108.skyblock.permissions.PermissionManager;
 import de.melanx.skyguis.permissions.PermissionBridge;
-import de.melanx.skyblockbuilder.util.RandomUtility;
-import de.melanx.skyblockbuilder.util.SkyComponents;
-import de.melanx.skyblockbuilder.util.WorldUtil;
+import ru.spark108.skyblock.util.RandomUtility;
+import ru.spark108.skyblock.util.SkyComponents;
+import ru.spark108.skyblock.util.WorldUtil;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.network.EasyNetwork;
+import de.melanx.skyguis.util.ComponentBuilder;
 import de.melanx.skyguis.util.LoadingResult;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -23,7 +25,6 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.HandlerThread;
 import org.moddingx.libx.network.PacketHandler;
-import ru.spark108.fixes.skyblock.SafeIslandDeletion;
 
 import javax.annotation.Nonnull;
 import java.util.UUID;
@@ -42,14 +43,13 @@ public class TeleportToTeam extends PacketHandler<TeleportToTeam.Message> {
         EasyNetwork network = SkyGUIs.getNetwork();
         Level level = player.level();
         SkyblockSavedData data = SkyblockSavedData.get(level);
-        Team team = data.getTeam(msg.team);
-
-        if (team == null) {
-            // should never be the case
+        if (SafeIslandDeletion.isPending(msg.team)) {
+            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, ComponentBuilder.text("delete_pending"));
             return;
         }
-        if (SafeIslandDeletion.isPending(team.getId())) {
-            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, de.melanx.skyguis.util.ComponentBuilder.text("delete_pending"));
+        Team team = data.getTeam(msg.team);
+        if (team == null) {
+            network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, SkyComponents.ERROR_TEAM_NOT_EXIST);
             return;
         }
         if (msg.teleportType == SkyMeta.TeleportType.HOME && !team.hasPlayer(player) && !PermissionBridge.has(player, PermissionBridge.Node.ADMIN)) {

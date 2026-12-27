@@ -1,14 +1,14 @@
 package de.melanx.skyguis.client.screen;
 
-import de.melanx.skyblockbuilder.client.SizeableCheckbox;
-import de.melanx.skyblockbuilder.client.screens.ChoosePaletteScreen;
-import de.melanx.skyblockbuilder.data.Team;
-import de.melanx.skyblockbuilder.template.ConfiguredTemplate;
-import de.melanx.skyblockbuilder.template.TemplateLoader;
-import de.melanx.skyblockbuilder.template.TemplatePreview;
-import de.melanx.skyblockbuilder.template.TemplatePreviewRenderer;
-import de.melanx.skyblockbuilder.util.NameGenerator;
-import de.melanx.skyblockbuilder.util.SkyComponents;
+import ru.spark108.skyblock.client.SizeableCheckbox;
+import ru.spark108.skyblock.client.screens.ChoosePaletteScreen;
+import ru.spark108.skyblock.data.Team;
+import ru.spark108.skyblock.template.ConfiguredTemplate;
+import ru.spark108.skyblock.template.TemplateLoader;
+import ru.spark108.skyblock.template.TemplatePreview;
+import ru.spark108.skyblock.template.TemplatePreviewRenderer;
+import ru.spark108.skyblock.util.NameGenerator;
+import ru.spark108.skyblock.util.SkyComponents;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.util.ComponentBuilder;
 import de.melanx.skyguis.util.TextHelper;

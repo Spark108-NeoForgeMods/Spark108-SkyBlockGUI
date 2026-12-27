@@ -2,7 +2,7 @@ package de.melanx.skyguis.client.screen.base.list;
 
 import com.google.common.collect.Lists;
 import com.mojang.authlib.GameProfile;
-import de.melanx.skyblockbuilder.client.GameProfileCache;
+import ru.spark108.skyblock.client.GameProfileCache;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;

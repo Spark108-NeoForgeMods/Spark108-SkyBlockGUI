@@ -1,15 +1,15 @@
 package de.melanx.skyguis.client.screen.info;
 
 import com.google.common.collect.Lists;
-import de.melanx.skyblockbuilder.client.SizeableCheckbox;
-import de.melanx.skyblockbuilder.config.common.PermissionsConfig;
-import de.melanx.skyblockbuilder.data.SkyMeta;
-import de.melanx.skyblockbuilder.data.SkyblockSavedData;
-import de.melanx.skyblockbuilder.data.Team;
-import de.melanx.skyblockbuilder.permissions.PermissionManager;
+import ru.spark108.skyblock.client.SizeableCheckbox;
+import ru.spark108.skyblock.config.common.PermissionsConfig;
+import ru.spark108.skyblock.data.SkyMeta;
+import ru.spark108.skyblock.data.SkyblockSavedData;
+import ru.spark108.skyblock.data.Team;
+import ru.spark108.skyblock.permissions.PermissionManager;
 import de.melanx.skyguis.permissions.PermissionBridge;
-import de.melanx.skyblockbuilder.util.RandomUtility;
-import de.melanx.skyblockbuilder.util.SkyComponents;
+import ru.spark108.skyblock.util.RandomUtility;
+import ru.spark108.skyblock.util.SkyComponents;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.client.screen.BaseScreen;
 import de.melanx.skyguis.client.screen.CreateTeamScreen;

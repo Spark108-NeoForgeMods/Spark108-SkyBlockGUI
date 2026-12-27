@@ -1,6 +1,6 @@
 package de.melanx.skyguis.network.handler;
 
-import de.melanx.skyblockbuilder.template.ConfiguredTemplate;
+import ru.spark108.skyblock.template.ConfiguredTemplate;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.client.screen.CreateTeamScreen;
 import net.minecraft.client.Minecraft;
