@@ -99,7 +99,7 @@ final class IslandScreen extends BaseScreen {
         if (this.tab == Tab.SETTINGS) this.addSettings();
         if (this.tab == Tab.ACCESS) {
             this.addAccessControls();
-            this.button(10, 204, 154, label("eject"), () -> this.confirm(label("confirm_eject"), "eject")).active = this.waitingTicks == 0;
+            this.button(10, 204, 154, label("eject"), () -> this.confirm(label("confirm_eject"), "eject", "")).active = this.waitingTicks == 0;
         }
         this.button(this.tab == Tab.ACCESS ? 168 : 10, 204, this.tab == Tab.ACCESS ? 114 : 272, PREV_SCREEN_COMPONENT, this::onClose);
     }
@@ -123,7 +123,7 @@ final class IslandScreen extends BaseScreen {
             boolean value = this.team.policy().enabled(key);
             Button button = this.button(217, 69 + i * 19, 65,
                     label(value ? "on" : "off").withStyle(value ? ChatFormatting.GREEN : ChatFormatting.RED),
-                    () -> this.send("toggle " + key));
+                    () -> this.send("toggle", key, !value));
             button.active = this.canEdit() && this.waitingTicks == 0;
             button.setTooltip(Tooltip.create(this.canEdit() ? label(key) : label("owner_only")));
         }
@@ -144,9 +144,8 @@ final class IslandScreen extends BaseScreen {
             var name = new EditBox(this.font, this.x(11), this.y(71), 179, 16, label("target"));
             name.setMaxLength(36);
             name.setHint(label("target"));
-            Button add = this.button(195, 70, 87, label(this.section == 0 ? "trust" : "ban"), () -> {
-                this.send((this.section == 0 ? "trust " : "ban ") + name.getValue().trim());
-            });
+            String action = this.section == 0 ? "trust" : "ban";
+            Button add = this.button(195, 70, 87, label(action), () -> this.send(action, name.getValue().trim(), false));
             name.setResponder(value -> {
                 this.input = value;
                 add.active = this.waitingTicks == 0 && TARGET.matcher(value.trim()).matches();
@@ -162,8 +161,8 @@ final class IslandScreen extends BaseScreen {
                 default -> "transfer";
             };
             Button button = this.button(195, 94 + i * 19, 87, label(action), () -> {
-                if (this.section == 2) this.confirm(label("confirm_transfer", this.playerName(id)), action + " " + id);
-                else this.send(action + " " + id);
+                if (this.section == 2) this.confirm(label("confirm_transfer", this.playerName(id)), action, id.toString());
+                else this.send(action, id.toString(), false);
             });
             button.setTooltip(Tooltip.create(Component.literal(id.toString())));
             button.active = this.waitingTicks == 0;
@@ -180,10 +179,10 @@ final class IslandScreen extends BaseScreen {
         }
     }
 
-    private void confirm(Component question, String command) {
+    private void confirm(Component question, String action, String argument) {
         this.minecraft.setScreen(new ConfirmScreen(approved -> {
             this.minecraft.setScreen(this);
-            if (approved) this.send(command);
+            if (approved) this.send(action, argument, false);
         }, question, label("confirm_notice")));
     }
 
@@ -194,15 +193,11 @@ final class IslandScreen extends BaseScreen {
         player.connection.sendCommand("skyblock " + command);
     }
 
-    private void send(String command) {
-        var player = this.minecraft.player;
-        if (player == null || this.waitingTicks != 0 || !this.canEdit()) return;
-        Team current = SkyblockSavedData.get(player.level()).getTeamFromPlayer(player);
-        if (current == null || !current.getId().equals(this.team.getId()) || !current.policy().isOwner(player.getUUID())) return;
+    private void send(String action, String argument, boolean enabled) {
+        if (this.waitingTicks != 0 || !this.canEdit()) return;
         this.waitingTicks = 60;
         this.input = "";
-        player.connection.sendCommand("skyblock protection " + command);
-        SkyGUIs.getNetwork().updateSkyblockSavedData();
+        SkyGUIs.getNetwork().changeIslandProtection(this.team.getId(), action, argument, enabled);
         this.rebuildWidgets();
     }
 

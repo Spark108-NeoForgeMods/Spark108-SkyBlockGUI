@@ -27,7 +27,7 @@ side = "BOTH"
 [[dependencies.spark108_skyblockgui]]
 modId = "spark108_skyblock"
 type = "required"
-versionRange = "[1.1.0]"
+versionRange = "[1.1.1]"
 ordering = "NONE"
 side = "BOTH"
 

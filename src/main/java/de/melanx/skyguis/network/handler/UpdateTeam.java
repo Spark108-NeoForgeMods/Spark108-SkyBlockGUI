@@ -50,7 +50,7 @@ public class UpdateTeam extends PacketHandler<UpdateTeam.Message> {
             return;
         }
         if (!PermissionBridge.canManage(player, team, PermissionBridge.Node.MEMBERS)
-                || msg.players.isEmpty() || msg.players.stream().anyMatch(id -> !team.hasPlayer(id) || team.policy().isOwner(id))) {
+                || msg.players.isEmpty() || msg.players.stream().anyMatch(id -> data.getTeamFromPlayer(id) != team || team.policy().isOwner(id))) {
             network.handleLoadingResult(ctx, LoadingResult.Status.FAIL, ComponentBuilder.text("missing_permissions"));
             return;
         }
@@ -64,8 +64,7 @@ public class UpdateTeam extends PacketHandler<UpdateTeam.Message> {
 
         if (team.getName().equalsIgnoreCase(msg.teamName)) {
             for (UUID id : msg.players) {
-                if (team.hasPlayer(id)) {
-                    data.removePlayerFromTeam(id);
+                if (data.getTeamFromPlayer(id) == team && data.removePlayerFromTeam(id)) {
                     ServerPlayer toRemove = playerList.getPlayer(id);
                     if (toRemove != null) {
                         if (InventoryConfig.dropItems) {

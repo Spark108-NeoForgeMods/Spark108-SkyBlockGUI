@@ -30,6 +30,7 @@ public class EasyNetwork extends NetworkX {
 
         // send to server
         this.register(new AnswerInvitation());
+        this.register(new ChangeIslandProtection());
         this.register(new CreateTeamScreenClick());
         this.register(new DeleteTeam());
         this.register(new EditSpawns());
@@ -54,7 +55,7 @@ public class EasyNetwork extends NetworkX {
 
     @Override
     protected String getVersion() {
-        return "12";
+        return "13";
     }
 
     public void handleCreateTeam(String name, String shape, Optional<Integer> paletteIndex, boolean allowVisits, boolean allowJoinRequests) {
@@ -135,6 +136,10 @@ public class EasyNetwork extends NetworkX {
 
     public void toggleState(UUID team, ToggleButtons.Type type) {
         PacketDistributor.sendToServer(new ToggleStateButtonClick.Message(team, type));
+    }
+
+    public void changeIslandProtection(UUID team, String action, String argument, boolean enabled) {
+        PacketDistributor.sendToServer(new ChangeIslandProtection.Message(team, action, argument, enabled));
     }
 
     public void updateSkyblockSavedData() {
