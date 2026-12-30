@@ -2,26 +2,25 @@ package de.melanx.skyguis.client.screen.notification;
 
 import de.melanx.skyguis.client.screen.BaseScreen;
 import de.melanx.skyguis.client.screen.base.NotificationScreen;
+import de.melanx.skyguis.client.ui.Ui;
 import de.melanx.skyguis.util.ComponentBuilder;
-import de.melanx.skyguis.util.TextHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
-public class InformationScreen extends NotificationScreen {
+import java.util.List;
 
-    public InformationScreen(Component component, int xSize, int ySize, BaseScreen.OnConfirm onConfirm) {
-        super(component, xSize, ySize, onConfirm);
+public class InformationScreen extends NotificationScreen {
+    private InformationScreen(Component component) {
+        super(List.of(component));
     }
 
     public static void open(Component component) {
-        Minecraft.getInstance().pushGuiLayer(new InformationScreen(component, TextHelper.stringLength(component) + 30, 100, Minecraft.getInstance()::popGuiLayer));
+        Minecraft.getInstance().pushGuiLayer(new InformationScreen(component));
     }
 
     @Override
-    protected void init() {
-        this.addRenderableWidget(Button.builder(ComponentBuilder.button("ok"), button -> this.onConfirm.onConfirm())
-                .bounds(this.centeredX(60), this.y(60), 60, 20)
-                .build()).setFocused(true);
+    protected void initContent() {
+        this.addRenderableWidget(Ui.button(this.centeredX(100), this.y(this.ySize - 30), 100, 20,
+                ComponentBuilder.button("ok"), this::onClose));
     }
 }

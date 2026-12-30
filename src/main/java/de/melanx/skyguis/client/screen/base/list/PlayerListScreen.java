@@ -1,71 +1,38 @@
 package de.melanx.skyguis.client.screen.base.list;
 
-import com.google.common.collect.Lists;
 import com.mojang.authlib.GameProfile;
-import ru.spark108.skyblock.client.GameProfileCache;
+import de.melanx.skyguis.client.screen.BaseScreen;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import ru.spark108.skyblock.client.GameProfileCache;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
-public class PlayerListScreen extends ListScreen<GameProfile> {
+public abstract class PlayerListScreen extends SelectableListScreen<GameProfile> {
 
-    public PlayerListScreen(Component title, Set<UUID> players, int xSize, int ySize, ScrollbarInfo scrollbarInfo, RenderAreaInfo renderAreaInfo) {
-        this(title, players.stream().toList(), xSize, ySize, scrollbarInfo, renderAreaInfo);
-    }
-
-    public PlayerListScreen(Component title, List<UUID> values, int xSize, int ySize, ScrollbarInfo scrollbarInfo, RenderAreaInfo renderAreaInfo) {
-        super(title, PlayerListScreen.collectProfiles(values), xSize, ySize, scrollbarInfo, renderAreaInfo);
+    protected PlayerListScreen(Component title, Collection<UUID> players, BaseScreen previous) {
+        super(title, players.stream().map(GameProfileCache::get).filter(Objects::nonNull)
+                .sorted(Comparator.comparing(GameProfile::getName, String.CASE_INSENSITIVE_ORDER)).toList(), previous);
     }
 
     @Override
-    protected void fillWidgets() {
-        for (int i = 0; i < this.values.size(); i++) {
-            this.addCheckboxWidget(this.renderArea.addRenderableWidget2(new PlayerWidget(this.values.get(i), this, 0, ENTRY_HEIGHT * i, 100, 12)));
-        }
+    protected Component label(GameProfile value) {
+        return Component.literal(value.getName());
     }
 
     @Override
-    protected int entriesPerPage() {
-        return 10;
+    protected Component tooltip(GameProfile value) {
+        Component name = this.label(value);
+        return this.minecraft.options.advancedItemTooltips
+                ? name.copy().append("\n").append(Component.literal(value.getId().toString()).withStyle(ChatFormatting.GRAY)) : name;
     }
 
-    private static List<GameProfile> collectProfiles(List<UUID> ids) {
-        List<GameProfile> tempProfiles = Lists.newArrayList();
-        for (UUID id : ids) {
-            GameProfile profile = GameProfileCache.get(id);
-            if (profile != null) {
-                tempProfiles.add(profile);
-            }
-        }
-
-        return tempProfiles.stream()
-                .sorted(Comparator.comparing(profile -> profile.getName().toLowerCase(Locale.ROOT)))
-                .collect(Collectors.toList());
-    }
-
-    protected class PlayerWidget extends CheckboxTextWidget {
-
-        public PlayerWidget(GameProfile profile, Screen screen, int x, int y, int width, int height) {
-            super(profile, screen, x, y, width, height, PlayerWidget.buildTooltip(profile), Component.literal(profile.getName()));
-        }
-
-        public UUID getId() {
-            return this.value.getId();
-        }
-
-        private static List<Component> buildTooltip(GameProfile profile) {
-            List<Component> tooltip = Lists.newArrayList(
-                    Component.literal(profile.getName())
-            );
-            if (Minecraft.getInstance().options.advancedItemTooltips) {
-                tooltip.add(Component.literal(profile.getId().toString()).withStyle(ChatFormatting.GRAY));
-            }
-
-            return tooltip;
-        }
+    protected Set<UUID> selectedPlayers() {
+        return this.getSelectedValues().stream().map(GameProfile::getId).collect(Collectors.toSet());
     }
 }

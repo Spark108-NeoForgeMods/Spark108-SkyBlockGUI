@@ -1,35 +1,25 @@
 package de.melanx.skyguis.client.screen.edit;
 
-import com.google.common.collect.Lists;
-import ru.spark108.skyblock.data.SkyblockSavedData;
-import ru.spark108.skyblock.data.Team;
 import de.melanx.skyguis.SkyGUIs;
-import de.melanx.skyguis.client.screen.base.list.PlayerListScreen;
 import de.melanx.skyguis.client.screen.base.list.TeamListScreen;
+import de.melanx.skyguis.client.screen.info.AllTeamsScreen;
 import de.melanx.skyguis.client.screen.notification.YouSureScreen;
-import de.melanx.skyguis.client.widget.sizable.SizableButton;
 import de.melanx.skyguis.network.handler.AnswerInvitation;
 import de.melanx.skyguis.util.ComponentBuilder;
-import de.melanx.skyguis.util.TextHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.moddingx.libx.impl.config.gui.screen.widget.TextWidget;
-import org.moddingx.libx.screen.Panel;
+import ru.spark108.skyblock.data.SkyblockSavedData;
+import ru.spark108.skyblock.data.Team;
 
 import java.util.List;
-import java.util.UUID;
-import java.util.function.Consumer;
-import java.util.stream.Collectors;
+import java.util.Objects;
 
 public class HandleInvitationsScreen extends TeamListScreen {
 
     public static final Component TITLE = ComponentBuilder.title("invitations");
 
     public HandleInvitationsScreen() {
-        super(TITLE, HandleInvitationsScreen.collectInvited(), 200, 230,
-                new PlayerListScreen.ScrollbarInfo(180, 10, 210),
-                new PlayerListScreen.RenderAreaInfo(10, 50, 160));
+        super(TITLE, HandleInvitationsScreen.collectInvited());
     }
 
     public static void open() {
@@ -37,52 +27,22 @@ public class HandleInvitationsScreen extends TeamListScreen {
     }
 
     @Override
-    protected void fillWidgets() {
-        Minecraft minecraft = Minecraft.getInstance();
-        for (int i = 0; i < this.values.size(); i++) {
-            this.renderArea.addRenderableWidget2(new JoinTeamWidget(this.values.get(i), this, 0, ENTRY_HEIGHT * i, 100, 12,
-                    // pressing join button
-                    team -> {
-                        minecraft.pushGuiLayer(new YouSureScreen(this, ComponentBuilder.text("you_sure_join", team.getName()), () -> {
-                            SkyGUIs.getNetwork().handleInvitationAnswer(team.getName(), AnswerInvitation.Type.ACCEPT);
-                            minecraft.setScreen(null);
-                        }
-                        ));
-                    },
-                    // pressing ignore button
-                    team -> {
-                        minecraft.pushGuiLayer(new YouSureScreen(this, ComponentBuilder.text("you_sure_ignore", team.getName()), () -> {
-                            SkyGUIs.getNetwork().handleInvitationAnswer(team.getName(), AnswerInvitation.Type.IGNORE);
-                            Minecraft.getInstance().setScreen(new HandleInvitationsScreen());
-                        }));
-                    }));
-        }
+    protected void answer(Team team, boolean accept) {
+        Component question = ComponentBuilder.text(accept ? "you_sure_join" : "you_sure_ignore", team.getName());
+        this.minecraft.pushGuiLayer(new YouSureScreen(this, question, () -> {
+            SkyGUIs.getNetwork().handleInvitationAnswer(team.getName(), accept ? AnswerInvitation.Type.ACCEPT : AnswerInvitation.Type.IGNORE);
+            this.minecraft.setScreen(accept ? null : new HandleInvitationsScreen());
+        }));
+    }
+
+    @Override
+    protected void addActions() {
+        this.action(10, 288, PREV_SCREEN_COMPONENT, AllTeamsScreen::open);
     }
 
     private static List<Team> collectInvited() {
         Minecraft minecraft = Minecraft.getInstance();
-        //noinspection ConstantConditions
         SkyblockSavedData data = SkyblockSavedData.get(minecraft.level);
-        //noinspection ConstantConditions
-        List<UUID> invites = data.getInvites(minecraft.player.getGameProfile().getId());
-        if (invites == null) {
-            return Lists.newArrayList();
-        }
-
-        return invites.stream().map(data::getTeam).collect(Collectors.toList());
-    }
-
-    private static class JoinTeamWidget extends Panel {
-
-        public JoinTeamWidget(Team team, Screen screen, int x, int y, int width, int height, Consumer<Team> onJoin, Consumer<Team> onIgnore) {
-            super(x, y, width, height);
-            this.addRenderableWidget(SizableButton.builder(ComponentBuilder.button("join"), button -> onJoin.accept(team))
-                    .bounds(0, 0, 30, height)
-                    .build());
-            this.addRenderableWidget(SizableButton.builder(ComponentBuilder.button("ignore"), button -> onIgnore.accept(team))
-                    .bounds(33, 0, 30, height)
-                    .build());
-            this.addRenderableOnly(new TextWidget(66, 0, Math.min(width, TextHelper.stringLength(team.getName())), height, Component.literal(team.getName()), Lists.newArrayList()));
-        }
+        return data.getInvites(minecraft.player).stream().map(data::getTeam).filter(Objects::nonNull).toList();
     }
 }

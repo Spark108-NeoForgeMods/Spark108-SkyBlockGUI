@@ -1,5 +1,6 @@
 package de.melanx.skyguis.client.screen.info;
 
+import de.melanx.skyguis.client.ui.Ui;
 import de.melanx.skyguis.util.ComponentBuilder;
 import de.melanx.skyguis.util.TextHelper;
 import net.minecraft.client.gui.Font;
@@ -41,14 +42,14 @@ final class BiomePicker {
         for (int i = 0; i < PAGE_SIZE; i++) {
             int slot = i;
             Button button = Button.builder(Component.empty(), b -> select.accept(this.matches.get(this.page * PAGE_SIZE + slot).id()))
-                    .bounds(x + (i % 2) * 138, y + (i / 2) * 19, 134, 18).build();
+                    .bounds(x + (i % 2) * 146, y + (i / 2) * 19, 142, 18).build(Ui::button);
             this.slots.add(button);
             add.accept(button);
         }
         this.previous = Button.builder(Component.literal("<"), b -> this.show(this.page - 1))
-                .bounds(x, y + 78, 50, 18).build();
+                .bounds(x, y + 78, 50, 18).build(Ui::button);
         this.next = Button.builder(Component.literal(">"), b -> this.show(this.page + 1))
-                .bounds(x + 222, y + 78, 50, 18).build();
+                .bounds(x + 238, y + 78, 50, 18).build(Ui::button);
         add.accept(this.previous);
         add.accept(this.next);
     }
@@ -76,7 +77,7 @@ final class BiomePicker {
                 continue;
             }
             Entry entry = this.matches.get(index);
-            button.setMessage(Component.literal(TextHelper.shorten(this.font, entry.name, 124)));
+            button.setMessage(Component.literal(TextHelper.shorten(this.font, entry.name, 132)));
             button.active = this.editable && !entry.id.equals(this.current);
             String id = entry.id.toString();
             button.setTooltip(Tooltip.create(Component.literal(entry.name.equals(id) ? id : entry.name + "\n" + id)));

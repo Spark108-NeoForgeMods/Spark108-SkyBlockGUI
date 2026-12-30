@@ -2,21 +2,20 @@ package de.melanx.skyguis.client.widget;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
+import de.melanx.skyguis.client.ui.Ui;
+import de.melanx.skyguis.client.ui.UiEditBox;
 import net.minecraft.network.chat.Component;
 
 import javax.annotation.Nonnull;
-import java.awt.Color;
 
-public class ValidatingEditBox extends EditBox {
+public class ValidatingEditBox extends UiEditBox {
 
-    private final Runnable onTextChanged;
     private boolean valid = true;
     private boolean renderOutline = false;
 
     public ValidatingEditBox(Font font, int x, int y, int width, int height, Component message, Runnable onTextChanged) {
         super(font, x, y, width, height, message);
-        this.onTextChanged = onTextChanged;
+        this.setResponder(value -> onTextChanged.run());
     }
 
     @Override
@@ -24,15 +23,9 @@ public class ValidatingEditBox extends EditBox {
         super.renderWidget(guiGraphics, mouseX, mouseY, partialTick);
 
         if (this.renderOutline) {
-            this.renderOutline(guiGraphics, (this.valid ? Color.GREEN : Color.RED).getRGB());
+            guiGraphics.renderOutline(this.getX(), this.getY(), this.getWidth(), this.getHeight(),
+                    this.valid ? Ui.theme().accent() : Ui.theme().danger());
         }
-    }
-
-    public void renderOutline(GuiGraphics guiGraphics, int color) {
-        guiGraphics.fill(this.x, this.y, this.x + this.width, this.y + 1, color);
-        guiGraphics.fill(this.x, this.y, this.x + 1, this.y + this.height, color);
-        guiGraphics.fill(this.x + this.width - 1, this.y, this.x + this.width, this.y + this.height, color);
-        guiGraphics.fill(this.x, this.y + this.height - 1, this.x + this.width, this.y + this.height, color);
     }
 
     public void setValid() {
@@ -45,11 +38,5 @@ public class ValidatingEditBox extends EditBox {
 
     public void updateOutlineRendering(boolean renderOutline) {
         this.renderOutline = renderOutline;
-    }
-
-    @Override
-    public void onValueChange(@Nonnull String suggestion) {
-        super.onValueChange(suggestion);
-        this.onTextChanged.run();
     }
 }

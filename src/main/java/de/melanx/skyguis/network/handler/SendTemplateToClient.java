@@ -3,6 +3,7 @@ package de.melanx.skyguis.network.handler;
 import ru.spark108.skyblock.template.ConfiguredTemplate;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.client.screen.CreateTeamScreen;
+import de.melanx.skyguis.client.screen.ThemePickerScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -26,7 +27,9 @@ public class SendTemplateToClient extends PacketHandler<SendTemplateToClient.Mes
 
     @Override
     public void handle(Message msg, IPayloadContext ctx) {
-        if (Minecraft.getInstance().screen instanceof CreateTeamScreen screen) {
+        var current = Minecraft.getInstance().screen;
+        if (current instanceof ThemePickerScreen picker) current = picker.parent();
+        if (current instanceof CreateTeamScreen screen) {
             screen.addStructureToCache(msg.name, msg.template);
         }
     }

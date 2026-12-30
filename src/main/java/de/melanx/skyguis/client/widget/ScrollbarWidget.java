@@ -1,12 +1,12 @@
 package de.melanx.skyguis.client.widget;
 
-import de.melanx.skyguis.SkyGUIs;
+import de.melanx.skyguis.client.ui.Ui;
 import de.melanx.skyguis.client.screen.BaseScreen;
 import de.melanx.skyguis.util.Math2;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.resources.ResourceLocation;
+import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nonnull;
 import java.util.LinkedList;
@@ -15,7 +15,6 @@ import java.util.List;
 public class ScrollbarWidget implements GuiEventListener, Renderable {
 
     private static final int SCROLLER_HEIGHT = 15;
-    private static final ResourceLocation ICONS = ResourceLocation.fromNamespaceAndPath(SkyGUIs.getInstance().modid, "textures/gui/icons.png");
 
     private final int x;
     private final int y;
@@ -62,10 +61,14 @@ public class ScrollbarWidget implements GuiEventListener, Renderable {
 
     @Override
     public void render(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        guiGraphics.blit(ICONS, this.screen.getRelX() + this.x - 1, this.screen.getRelY() + this.y - 1, this.width + 2, 1, 0, 15, 14, 1, 256, 256);
-        guiGraphics.blit(ICONS, this.screen.getRelX() + this.x - 1, this.screen.getRelY() + this.y, this.width + 2, this.height, 0, 17, 14, 12, 256, 256);
-        guiGraphics.blit(ICONS, this.screen.getRelX() + this.x - 1, this.screen.getRelY() + this.y + this.height, this.width + 2, 1, 0, 31, 14, 1, 256, 256);
-        guiGraphics.blit(ICONS, this.screen.getRelX() + this.x, this.screen.getRelY() + this.y + (int) Math.min(this.height - SCROLLER_HEIGHT, (float) this.offset / (float) this.maxOffset * (float) (this.height - SCROLLER_HEIGHT)), this.enabled ? 0 : 12, 0, 12, 15);
+        if (!this.enabled || this.maxOffset <= 0) return;
+        int left = this.screen.x(this.x);
+        int top = this.screen.y(this.y);
+        int thumb = top + Math.round((float) this.offset / this.maxOffset * (this.height - SCROLLER_HEIGHT));
+        boolean hovered = Math2.isInBounds(left, top, this.width, this.height, mouseX, mouseY);
+        Ui.box(guiGraphics, left + 4, top, this.width - 8, this.height, Ui.theme().surface());
+        Ui.box(guiGraphics, left + 2, thumb, this.width - 4, SCROLLER_HEIGHT,
+                this.clicked || hovered ? Ui.theme().accent() : Ui.theme().muted());
     }
 
     @Override
@@ -83,7 +86,7 @@ public class ScrollbarWidget implements GuiEventListener, Renderable {
         mouseX -= this.screen.getRelX();
         mouseY -= this.screen.getRelY();
 
-        if (button == 0 && Math2.isInBounds(this.x, this.y, this.width, this.height, mouseX, mouseY)) {
+        if (this.enabled && button == 0 && Math2.isInBounds(this.x, this.y, this.width, this.height, mouseX, mouseY)) {
             this.updateOffset(mouseY);
 
             this.clicked = true;
@@ -116,12 +119,20 @@ public class ScrollbarWidget implements GuiEventListener, Renderable {
         return false;
     }
 
+    public boolean pageKey(int keyCode, int rows) {
+        if (!this.enabled || (keyCode != GLFW.GLFW_KEY_PAGE_UP && keyCode != GLFW.GLFW_KEY_PAGE_DOWN)) return false;
+        int target = this.offset + (keyCode == GLFW.GLFW_KEY_PAGE_UP ? -rows : rows);
+        this.setOffset(Math.clamp(target, 0, this.maxOffset));
+        return true;
+    }
+
     public void updateOffset(double offset) {
-        this.setOffset((int) Math.floor((float) (offset - this.y) / (float) (this.height - SCROLLER_HEIGHT) * (float) this.maxOffset));
+        double fraction = (offset - this.y - SCROLLER_HEIGHT / 2.0) / (this.height - SCROLLER_HEIGHT);
+        this.setOffset((int) Math.round(Math.clamp(fraction, 0, 1) * this.maxOffset));
     }
 
     public void setMaxOffset(int maxOffset) {
-        this.maxOffset = maxOffset;
+        this.maxOffset = Math.max(0, maxOffset);
 
         if (this.offset > maxOffset) {
             this.offset = Math.max(0, maxOffset);

@@ -10,6 +10,7 @@ import ru.spark108.skyblock.util.RandomUtility;
 import ru.spark108.skyblock.util.SkyComponents;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.client.screen.BaseScreen;
+import de.melanx.skyguis.client.ui.Ui;
 import de.melanx.skyguis.util.ComponentBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -40,16 +41,16 @@ public class TeamInfoScreen extends BaseScreen {
     private Button visitButton;
 
     public TeamInfoScreen(Team team, BaseScreen prev) {
-        super(Component.literal(team.getName()), 245, 85);
+        super(Component.literal(team.getName()), 308, 85);
         this.team = team;
         this.prev = prev;
     }
 
     @Override
-    protected void init() {
+    protected void initContent() {
         Button joinButton = Button.builder(this.alreadySentJoinRequest() ? REQUESTED_TO_JOIN : REQUEST_TO_JOIN, button -> SkyGUIs.getNetwork().requestToJoinTeam(this.team))
-                .bounds(this.x(10), this.y(30), 110, 20)
-                .build();
+                .bounds(this.x(10), this.y(30), 142, 20)
+                .build(Ui::button);
         //noinspection DataFlowIssue
         if (this.team.policy().banned().contains(this.minecraft.player.getUUID())) {
             joinButton.setTooltip(Tooltip.create(TEAM_JOIN_REQUESTS));
@@ -65,8 +66,8 @@ public class TeamInfoScreen extends BaseScreen {
         this.addRenderableWidget(joinButton);
 
         this.visitButton = Button.builder(VISIT_TEAM, button -> SkyGUIs.getNetwork().teleportToTeam(this.team, SkyMeta.TeleportType.VISIT))
-                .bounds(this.x(125), this.y(30), 110, 20)
-                .build();
+                .bounds(this.x(156), this.y(30), 142, 20)
+                .build(Ui::button);
         //noinspection DataFlowIssue
         if (!PermissionBridge.INSTANCE.mayBypassLimitation(this.minecraft.player)) {
             if (!PermissionBridge.INSTANCE.hasPermission(this.minecraft.player, PermissionManager.Permission.TELEPORT_TO_VISITING_ISLAND)) {
@@ -79,8 +80,8 @@ public class TeamInfoScreen extends BaseScreen {
         this.addRenderableWidget(this.visitButton);
 
         this.addRenderableWidget(Button.builder(PREV_SCREEN_COMPONENT, button -> Minecraft.getInstance().setScreen(this.prev))
-                .bounds(this.x(10), this.y(55), 226, 20)
-                .build());
+                .bounds(this.x(10), this.y(55), 288, 20)
+                .build(Ui::button));
     }
 
     @Override

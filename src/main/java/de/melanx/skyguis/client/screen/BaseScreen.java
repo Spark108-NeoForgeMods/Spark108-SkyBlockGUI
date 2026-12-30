@@ -1,28 +1,23 @@
 package de.melanx.skyguis.client.screen;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import de.melanx.skyguis.SkyGUIs;
+import de.melanx.skyguis.client.ui.Ui;
 import de.melanx.skyguis.util.ComponentBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import org.moddingx.libx.render.RenderHelper;
 
 import javax.annotation.Nonnull;
-import java.awt.Color;
+import javax.annotation.Nullable;
 
 public abstract class BaseScreen extends Screen {
 
-    protected static final ResourceLocation GENERIC = ResourceLocation.fromNamespaceAndPath(SkyGUIs.getInstance().modid, "textures/gui/generic.png");
     protected static final MutableComponent PREV_SCREEN_COMPONENT = ComponentBuilder.text("previous_screen");
-    public static final OnAbort DEFAULT_ABORT = () -> Minecraft.getInstance().popGuiLayer();
     public static final MutableComponent OPEN_NEW_SCREEN = ComponentBuilder.text("new_screen").withStyle(ChatFormatting.ITALIC);
 
     @Nonnull
@@ -36,12 +31,29 @@ public abstract class BaseScreen extends Screen {
         super(component);
         this.xSize = xSize;
         this.ySize = ySize;
-        NeoForge.EVENT_BUS.addListener(this::guiInitPre);
     }
 
-    private void guiInitPre(ScreenEvent.Init.Pre event) {
-        this.relX = (event.getScreen().width - this.xSize) / 2;
-        this.relY = (event.getScreen().height - this.ySize) / 2;
+    protected boolean showThemes() {
+        return this.xSize >= 260;
+    }
+
+    @Override
+    protected final void init() {
+        this.relX = (this.width - this.xSize) / 2;
+        this.relY = (this.height - this.ySize) / 2;
+        this.initContent();
+        if (this.showThemes()) {
+            this.addRenderableWidget(Ui.palette(this.x(this.xSize - 106), this.y(4),
+                    () -> this.minecraft.pushGuiLayer(new ThemePickerScreen(this))));
+        }
+    }
+
+    protected abstract void initContent();
+
+    @Override
+    public void setFocused(@Nullable GuiEventListener target) {
+        // A tab can rebuild its page before mouseClicked assigns the old widget focus.
+        if (target == null || this.children().contains(target)) super.setFocused(target);
     }
 
     @Override
@@ -53,7 +65,7 @@ public abstract class BaseScreen extends Screen {
 
     public void renderBackground(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        RenderHelper.renderGuiBackground(guiGraphics, this.relX, this.relY, this.xSize, this.ySize, GENERIC, 128, 64, 4, 125, 4, 60);
+        Ui.panel(guiGraphics, this.relX, this.relY, this.xSize, this.ySize);
     }
 
     public void renderForeground(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
@@ -61,31 +73,11 @@ public abstract class BaseScreen extends Screen {
     }
 
     public void renderTitle(@Nonnull GuiGraphics guiGraphics) {
-        guiGraphics.drawString(this.font, this.title, this.centeredX(this.font.width(this.title.getVisualOrderText())), this.y(10), Color.DARK_GRAY.getRGB(), false);
-    }
-
-    public float centeredX(float width) {
-        return this.x(((float) this.xSize / 2) - width);
-    }
-
-    public float centeredY(float height) {
-        return this.x(((float) this.xSize / 2) - height);
+        Ui.header(guiGraphics, this.font, this.title, this.relX, this.relY, this.xSize, this.showThemes());
     }
 
     public int centeredX(int width) {
-        return (int) this.x(((float) this.xSize / 2) - ((float) width / 2));
-    }
-
-    public int centeredY(int height) {
-        return (int) this.y(((float) this.ySize / 2) - ((float) height / 2));
-    }
-
-    public int getSizeX() {
-        return this.xSize;
-    }
-
-    public int getSizeY() {
-        return this.ySize;
+        return this.x((this.xSize - width) / 2);
     }
 
     public int getRelX() {
@@ -103,15 +95,6 @@ public abstract class BaseScreen extends Screen {
     public int y(int y) {
         return this.relY + y;
     }
-
-    public float x(float x) {
-        return this.relX + x;
-    }
-
-    public float y(float y) {
-        return this.relY + y;
-    }
-
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -131,9 +114,5 @@ public abstract class BaseScreen extends Screen {
 
     public interface OnConfirm {
         void onConfirm();
-    }
-
-    public interface OnAbort {
-        void onAbort();
     }
 }

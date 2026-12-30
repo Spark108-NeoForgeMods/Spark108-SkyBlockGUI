@@ -1,104 +1,49 @@
 package de.melanx.skyguis.client.screen.edit;
 
-import ru.spark108.skyblock.client.SizeableCheckbox;
-import ru.spark108.skyblock.config.common.TemplatesConfig;
-import ru.spark108.skyblock.data.Team;
 import de.melanx.skyguis.SkyGUIs;
 import de.melanx.skyguis.client.screen.BaseScreen;
-import de.melanx.skyguis.client.screen.base.list.ListScreen;
-import de.melanx.skyguis.client.screen.base.list.PlayerListScreen;
+import de.melanx.skyguis.client.screen.base.list.SelectableListScreen;
 import de.melanx.skyguis.client.screen.notification.YouSureScreen;
 import de.melanx.skyguis.util.ComponentBuilder;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Checkbox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import ru.spark108.skyblock.config.common.TemplatesConfig;
+import ru.spark108.skyblock.data.Team;
 
-import java.awt.Color;
-import java.util.HashSet;
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
-public class EditSpawnsScreen extends ListScreen<BlockPos> {
+public class EditSpawnsScreen extends SelectableListScreen<BlockPos> {
 
-    private final BaseScreen prev;
     private final UUID teamId;
     private Button removeButton;
-    private Checkbox selectAll;
-    private int selectedAmount = 0;
 
     public EditSpawnsScreen(Team team, BaseScreen prev) {
-        super(ComponentBuilder.text("remove_spawns"), team.getPossibleSpawns().stream().map(TemplatesConfig.Spawn::pos).toList(), 200, 230, new PlayerListScreen.ScrollbarInfo(180, 10, 210),
-                new PlayerListScreen.RenderAreaInfo(10, 50, 160));
-        this.prev = prev;
+        super(ComponentBuilder.text("remove_spawns"), team.getPossibleSpawns().stream()
+                .map(TemplatesConfig.Spawn::pos).distinct().toList(), prev);
         this.teamId = team.getId();
     }
 
     @Override
-    protected void init() {
-        this.removeButton = this.addRenderableWidget(Button.builder(ComponentBuilder.text("remove"), (button -> {
-                    List<BlockPos> positions = this.getSelectedValues().stream().toList();
-                    Minecraft.getInstance().pushGuiLayer(new YouSureScreen(this, ComponentBuilder.text("you_sure_remove_spawns", positions.size()), () -> {
-                        SkyGUIs.getNetwork().handleRemoveSpawns(this.teamId, new HashSet<>(positions));
-                        Minecraft.getInstance().popGuiLayer();
-                    }));
-                }))
-                .bounds(this.x(10), this.y(200), 60, 20)
-                .build());
-
-        this.addRenderableWidget(Button.builder(PREV_SCREEN_COMPONENT, button -> Minecraft.getInstance().setScreen(this.prev))
-                .bounds(this.x(77), this.y(200), 95, 20)
-                .build());
-
-        this.selectAll = this.addRenderableWidget(new SizeableCheckbox(this.x(9), this.y(32), 14, false, this.allSelected() ? UNSELECT_ALL : SELECT_ALL, ((checkbox, value) -> {
-            EditSpawnsScreen.this.selectAll(value);
-            EditSpawnsScreen.this.updateButtons();
-        })));
-
-        super.init();
-        this.updateButtons();
+    protected Component label(BlockPos pos) {
+        return Component.literal(pos.getX() + " " + pos.getY() + " " + pos.getZ());
     }
 
     @Override
-    protected int entriesPerPage() {
-        return 10;
+    protected void addActions() {
+        this.removeButton = this.action(10, 142, ComponentBuilder.text("remove"), () -> {
+            Set<BlockPos> positions = this.getSelectedValues();
+            this.minecraft.pushGuiLayer(new YouSureScreen(this, ComponentBuilder.text("you_sure_remove_spawns", positions.size()), () -> {
+                SkyGUIs.getNetwork().handleRemoveSpawns(this.teamId, positions);
+                this.minecraft.popGuiLayer();
+            }));
+        });
+        this.addBack(156);
     }
 
     @Override
-    protected void fillWidgets() {
-        for (int i = 0; i < this.values.size(); i++) {
-            this.addCheckboxWidget(this.renderArea.addRenderableWidget2(new SpawnWidget(this.values.get(i), this, 0, ENTRY_HEIGHT * i, 100, 12)));
-        }
-    }
-
-    @Override
-    public void renderBackground(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.drawString(this.font, ComponentBuilder.text("selected_amount", this.selectedAmount), this.x(28), this.y(35), Color.DARK_GRAY.getRGB(), false);
-    }
-
-    public void updateButtons() {
-        List<BlockPos> selectedIds = this.getSelectedValues().stream().sorted().toList();
-        this.removeButton.active = this.getSelectedValues().size() < this.getValues().size();
-        this.selectAll.selected = this.allSelected();
-        this.selectedAmount = selectedIds.size();
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        boolean ret = super.mouseClicked(mouseX, mouseY, button);
-        this.updateButtons();
-        return ret;
-    }
-
-    protected class SpawnWidget extends CheckboxTextWidget {
-
-        public SpawnWidget(BlockPos value, Screen screen, int x, int y, int width, int height) {
-            super(value, screen, x, y, width, height, Component.literal(value.getX() + " " + value.getY() + " " + value.getZ()));
-        }
+    protected void updateActions(int count) {
+        this.removeButton.active = count > 0 && count < this.values.size();
     }
 }

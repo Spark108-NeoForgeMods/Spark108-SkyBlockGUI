@@ -1,91 +1,71 @@
 package de.melanx.skyguis.client.screen.info;
 
-import com.google.common.collect.Lists;
-import ru.spark108.skyblock.client.SizeableCheckbox;
+import de.melanx.skyguis.SkyGUIs;
+import de.melanx.skyguis.client.screen.BaseScreen;
+import de.melanx.skyguis.client.screen.CreateTeamScreen;
+import de.melanx.skyguis.client.screen.edit.HandleInvitationsScreen;
+import de.melanx.skyguis.client.ui.Ui;
+import de.melanx.skyguis.client.widget.ScrollbarWidget;
+import de.melanx.skyguis.config.ClientConfig;
+import de.melanx.skyguis.permissions.PermissionBridge;
+import de.melanx.skyguis.tooltip.SmallTextTooltip;
+import de.melanx.skyguis.util.ComponentBuilder;
+import de.melanx.skyguis.util.TextHelper;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import ru.spark108.skyblock.config.common.PermissionsConfig;
 import ru.spark108.skyblock.data.SkyMeta;
 import ru.spark108.skyblock.data.SkyblockSavedData;
 import ru.spark108.skyblock.data.Team;
 import ru.spark108.skyblock.permissions.PermissionManager;
-import de.melanx.skyguis.permissions.PermissionBridge;
 import ru.spark108.skyblock.util.RandomUtility;
 import ru.spark108.skyblock.util.SkyComponents;
-import de.melanx.skyguis.SkyGUIs;
-import de.melanx.skyguis.client.screen.BaseScreen;
-import de.melanx.skyguis.client.screen.CreateTeamScreen;
-import de.melanx.skyguis.client.screen.edit.HandleInvitationsScreen;
-import de.melanx.skyguis.client.widget.ClickableText;
-import de.melanx.skyguis.client.widget.ScrollbarWidget;
-import de.melanx.skyguis.config.ClientConfig;
-import de.melanx.skyguis.tooltip.SmallTextTooltip;
-import de.melanx.skyguis.util.ComponentBuilder;
-import de.melanx.skyguis.util.Math2;
-import de.melanx.skyguis.util.TextHelper;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
-import org.moddingx.libx.render.RenderHelper;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
-import java.util.*;
-import java.util.function.Predicate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 public class AllTeamsScreen extends BaseScreen {
 
-    public static final int ENTRIES = 13;
-    private static final Component TEAMS_COMPONENT = ComponentBuilder.text("teams").setStyle(Style.EMPTY.withBold(true));
-    private static final Component MEMBERS_COMPONENT = ComponentBuilder.text("members").setStyle(Style.EMPTY.withBold(true));
-    private static final Component YOUR_TEAM = ComponentBuilder.text("your_team");
+    public static final int ENTRIES = 8;
+    private static final int TOP = 61;
+    private static final int ROW_HEIGHT = 15;
+    private static final int CONTENT_WIDTH = 288;
+    private static final int HALF_WIDTH = 142;
+    private static final Component NAME = ComponentBuilder.text("name");
+    private static final Component MEMBERS = ComponentBuilder.text("members");
+    private static final Component EMPTY = ComponentBuilder.text("directory.empty");
+    private static final Component SORT_BY = ComponentBuilder.button("filter.sort_by");
     private static final Component CLICK_ME = ComponentBuilder.text("click_me").withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY);
-    private static final Component FILTER = ComponentBuilder.text("filter");
-    private static final Component VISIT_FILTER = ComponentBuilder.text("filter.visits");
-    private static final Component JOIN_REQUEST_FILTER = ComponentBuilder.text("filter.join_requests");
-    private static final Component EMPTY_TEAMS_FILTER = ComponentBuilder.text("filter.empty_teams");
-    private static final int LONGEST_FILTER_TITLE_LENGTH = Math.max(TextHelper.stringLength(VISIT_FILTER),
-            Math.max(TextHelper.stringLength(JOIN_REQUEST_FILTER), TextHelper.stringLength(EMPTY_TEAMS_FILTER)));
-    private static final ResourceLocation[] NOTIFICATION_ICONS = new ResourceLocation[]{
-            ResourceLocation.withDefaultNamespace("notification/1"),
-            ResourceLocation.withDefaultNamespace("notification/2"),
-            ResourceLocation.withDefaultNamespace("notification/3"),
-            ResourceLocation.withDefaultNamespace("notification/4"),
-            ResourceLocation.withDefaultNamespace("notification/5"),
-            ResourceLocation.withDefaultNamespace("notification/more")
-    };
 
     private SkyblockSavedData data;
-    private final List<Team> teams = new ArrayList<>();
+    private List<Team> teams = List.of();
     private Team playerTeam;
-    private boolean hasInvites;
+    private Team hoveredTeam;
     private ScrollbarWidget scrollbar;
     private Button yourTeamButton;
     private Button teleportHome;
     private Button teleportSpawn;
 
-    private FilteredCheckbox visitAllowedTeams;
-    private FilteredCheckbox joinRequestsAllowedTeams;
-    private FilteredCheckbox hideEmptyTeams;
-    private CollapsableText filterText;
-    private CycleButton<SortOrder> sortOrderButton;
-    private SizeableCheckbox invertSort;
+    private boolean filtersOpen;
+    private boolean visitsOnly;
+    private boolean requestsOnly;
+    private boolean hideEmpty = true;
+    private boolean invertSort;
+    private SortOrder sortOrder = SortOrder.ALPHABETICAL;
 
     public AllTeamsScreen() {
-        super(TEAMS_COMPONENT, 200, 230);
-        //noinspection ConstantConditions
-        this.data = SkyblockSavedData.get(Minecraft.getInstance().level);
-        this.playerTeam = this.data.getTeamFromPlayer(Minecraft.getInstance().player);
-        this.hasInvites = this.data.hasInvites(Minecraft.getInstance().player);
+        super(ComponentBuilder.title("all_teams"), 308, 232);
     }
 
     public static void open() {
@@ -94,124 +74,159 @@ public class AllTeamsScreen extends BaseScreen {
     }
 
     @Override
-    protected void init() {
-        Button.OnPress onSpawnButtonPress = button -> SkyGUIs.getNetwork().teleportToSpawn();
+    protected void initContent() {
+        Player player = this.minecraft.player;
+        this.data = SkyblockSavedData.get(this.minecraft.level);
+        this.playerTeam = this.data.getTeamFromPlayer(player);
+        List<Team> islands = this.data.getTeams().stream()
+                .filter(team -> !team.isSpawn() && !team.getName().isEmpty())
+                .toList();
+        this.teams = islands.stream()
+                .filter(team -> !this.visitsOnly || PermissionBridge.canVisit(player, team))
+                .filter(team -> !this.requestsOnly || (team.allowsJoinRequests() && !team.policy().banned().contains(player.getUUID())))
+                .filter(team -> !this.hideEmpty || !team.isEmpty())
+                .sorted(this.sortOrder.comparator(this.invertSort))
+                .toList();
 
-        if (this.playerTeam == null) {
-            Button createButton = this.addRenderableWidget(Button.builder(ComponentBuilder.title("create_team"), button -> CreateTeamScreen.open())
-                    .tooltip(Tooltip.create(BaseScreen.OPEN_NEW_SCREEN))
-                    .bounds(this.x(10), this.y(199), this.hasInvites ? 78 : 160, 20)
-                    .build());
-            createButton.active = PermissionBridge.has(this.minecraft.player, PermissionBridge.Node.CREATE);
-            if (this.hasInvites) {
-                this.addRenderableWidget(Button.builder(ComponentBuilder.button("review_invites"), button -> HandleInvitationsScreen.open())
-                        .tooltip(Tooltip.create(BaseScreen.OPEN_NEW_SCREEN))
-                        .bounds(this.x(93), this.y(199), 77, 20)
-                        .build());
-            }
-            this.yourTeamButton = null;
+        this.addRenderableWidget(Ui.tab(this.x(10), this.y(26), HALF_WIDTH, 18,
+                ComponentBuilder.text("directory.list").append(" (" + this.teams.size() + "/" + islands.size() + ")"),
+                !this.filtersOpen, () -> this.showFilters(false)));
+        this.addRenderableWidget(Ui.tab(this.x(156), this.y(26), HALF_WIDTH, 18,
+                ComponentBuilder.text("filter").append(" (" + this.countEnabledFilters() + ")"),
+                this.filtersOpen, () -> this.showFilters(true)));
 
-            this.teleportSpawn = this.addRenderableWidget(Button.builder(ComponentBuilder.button("teleport_spawn_long"), onSpawnButtonPress)
-                    .bounds(this.x(10), this.y(this.ySize + 5), this.xSize - 20, 20)
-                    .build());
-        } else {
-            MutableComponent component = Component.literal(TextHelper.shorten(this.font, this.playerTeam.getName(), this.xSize - TextHelper.stringLength(YOUR_TEAM) - 40));
-            this.yourTeamButton = this.addRenderableWidget(new ClickableText(this.x(15) + TextHelper.stringLength(YOUR_TEAM), this.y(207), TextHelper.DARK_GREEN.getRGB(), component, button -> {
-                this.minecraft.setScreen(new TeamEditScreen(this.playerTeam, this));
-            }));
-
-            this.teleportHome = this.addRenderableWidget(Button.builder(ComponentBuilder.button("teleport_home"), button -> {
-                        SkyGUIs.getNetwork().teleportToTeam(this.playerTeam, SkyMeta.TeleportType.HOME);
-                    })
-                    .bounds(this.x(10), this.y(this.ySize + 5), this.xSize / 2 - 15, 20)
-                    .build());
-            this.teleportHome.active = PermissionBridge.INSTANCE.hasPermission(Minecraft.getInstance().player, PermissionManager.Permission.TELEPORT_HOME);
-
-            this.teleportSpawn = this.addRenderableWidget(Button.builder(ComponentBuilder.button("teleport_spawn"), onSpawnButtonPress)
-                    .bounds(this.x(5 + this.xSize / 2), this.y(this.ySize + 5), this.xSize / 2 - 15, 20)
-                    .build());
-        }
-        this.teleportSpawn.active = PermissionBridge.INSTANCE.hasPermission(Minecraft.getInstance().player, PermissionManager.Permission.TELEPORT_TO_SPAWN);
-
-        int filterSectionStart = this.xSize + 7;
-        this.filterText = this.addRenderableWidget(new CollapsableText(false, this.x(filterSectionStart), this.y(2), 18, FILTER));
-        this.visitAllowedTeams = this.addRenderableWidget(new FilteredCheckbox(this.x(filterSectionStart), this.y(22), 10, this.visitAllowedTeams != null && this.visitAllowedTeams.selected));
-        this.joinRequestsAllowedTeams = this.addRenderableWidget(new FilteredCheckbox(this.x(filterSectionStart), this.y(36), 10, this.joinRequestsAllowedTeams != null && this.joinRequestsAllowedTeams.selected));
-        this.hideEmptyTeams = this.addRenderableWidget(new FilteredCheckbox(this.x(filterSectionStart), this.y(50), 10, this.hideEmptyTeams == null || this.hideEmptyTeams.selected));
-        this.sortOrderButton = this.addRenderableWidget(CycleButton.builder(SortOrder::getName)
-                .withValues(SortOrder.values())
-                .withInitialValue(SortOrder.ALPHABETICAL)
-                .create(this.x(filterSectionStart + 15), this.y(65), 120, 20, ComponentBuilder.button("filter.sort_by"), (button, value) -> this.updateTeams()));
-        this.invertSort = this.addRenderableWidget(new FilteredCheckbox(this.x(filterSectionStart), this.y(70), 10, false, ComponentBuilder.button("filter.invert")));
-
-        this.scrollbar = new ScrollbarWidget(this, this.xSize - 20, 33, 12, this.ySize - 45);
-        this.updateTeams();
+        int offset = this.scrollbar == null ? 0 : this.scrollbar.getOffset();
+        this.scrollbar = new ScrollbarWidget(this, 286, TOP, 12, ENTRIES * ROW_HEIGHT - 1);
         this.updateScrollbar();
+        this.scrollbar.setOffset(Math.min(offset, Math.max(0, this.teams.size() - ENTRIES)));
+        if (this.filtersOpen) {
+            this.addFilters();
+        } else {
+            for (int i = 0; i < Math.min(ENTRIES, this.teams.size()); i++) this.addTeamRow(i);
+        }
+        this.addActions(player);
+    }
+
+    private void showFilters(boolean open) {
+        this.filtersOpen = open;
+        this.rebuildWidgets();
+    }
+
+    private void applyFilters() {
+        this.scrollbar.setOffset(0);
+        this.rebuildWidgets();
+    }
+
+    private void addFilters() {
+        this.addToggle(47, ComponentBuilder.text("filter.visits"), this.visitsOnly, () -> this.visitsOnly = !this.visitsOnly);
+        this.addToggle(66, ComponentBuilder.text("filter.join_requests"), this.requestsOnly, () -> this.requestsOnly = !this.requestsOnly);
+        this.addToggle(85, ComponentBuilder.text("filter.empty_teams"), this.hideEmpty, () -> this.hideEmpty = !this.hideEmpty);
+        for (SortOrder order : SortOrder.values()) {
+            int index = order.ordinal();
+            this.addRenderableWidget(Ui.segment(this.x(10 + 146 * (index % 2)), this.y(120 + 20 * (index / 2)), HALF_WIDTH, 18,
+                    order.getName(), this.sortOrder == order, () -> {
+                        this.sortOrder = order;
+                        this.applyFilters();
+                    }));
+        }
+        this.addToggle(162, ComponentBuilder.button("filter.invert"), this.invertSort, () -> this.invertSort = !this.invertSort);
+    }
+
+    private void addToggle(int y, Component label, boolean value, Runnable change) {
+        this.addRenderableWidget(Ui.toggle(this.x(10), this.y(y), CONTENT_WIDTH, 18, label, value, () -> {
+            change.run();
+            this.applyFilters();
+        }));
+    }
+
+    private void addActions(Player player) {
+        if (this.playerTeam == null) {
+            this.yourTeamButton = null;
+            this.teleportHome = null;
+            int invites = this.data.getInvites(player).size();
+            Button create = this.addRenderableWidget(Ui.button(this.x(10), this.y(184), invites > 0 ? 154 : CONTENT_WIDTH, 18,
+                    ComponentBuilder.title("create_team"), CreateTeamScreen::open));
+            create.setTooltip(Tooltip.create(OPEN_NEW_SCREEN));
+            create.active = PermissionBridge.has(player, PermissionBridge.Node.CREATE);
+            if (invites > 0) {
+                this.addRenderableWidget(Ui.button(this.x(168), this.y(184), 130, 18,
+                        ComponentBuilder.button("review_invites").append(" (" + invites + ")"), HandleInvitationsScreen::open))
+                        .setTooltip(Tooltip.create(OPEN_NEW_SCREEN));
+            }
+        } else {
+            Component label = ComponentBuilder.text("your_team").append(" ").append(this.playerTeam.getName());
+            this.yourTeamButton = this.addRenderableWidget(Ui.button(this.x(10), this.y(184), CONTENT_WIDTH, 18,
+                    label, () -> this.minecraft.setScreen(new TeamEditScreen(this.playerTeam, this))));
+            this.teleportHome = this.addRenderableWidget(Ui.button(this.x(10), this.y(206), HALF_WIDTH, 18,
+                    ComponentBuilder.button("teleport_home"), () -> SkyGUIs.getNetwork().teleportToTeam(this.playerTeam, SkyMeta.TeleportType.HOME)));
+        }
+        boolean solo = this.playerTeam == null;
+        this.teleportSpawn = this.addRenderableWidget(Ui.button(this.x(solo ? 10 : 156), this.y(206), solo ? CONTENT_WIDTH : HALF_WIDTH, 18,
+                ComponentBuilder.button(solo ? "teleport_spawn_long" : "teleport_spawn"), () -> SkyGUIs.getNetwork().teleportToSpawn()));
+        this.updateTeleports(player);
+    }
+
+    private int rowWidth() {
+        return this.scrollbar.isEnabled() ? CONTENT_WIDTH - 16 : CONTENT_WIDTH;
+    }
+
+    private Team teamAt(int slot) {
+        return this.teams.get(this.scrollbar.getOffset() + slot);
+    }
+
+    private void addTeamRow(int slot) {
+        Button row = new Button(this.x(10), this.y(TOP + slot * ROW_HEIGHT), this.rowWidth(), ROW_HEIGHT - 1,
+                Component.literal(this.teamAt(slot).getName()), ignored -> this.openTeam(this.teamAt(slot)), narration -> narration.get()) {
+            @Override
+            public void renderWidget(@Nonnull GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+                Team team = teamAt(slot);
+                Ui.row(g, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.isHoveredOrFocused());
+                int y = this.getY() + 3;
+                String name = TextHelper.shorten(font, team.getName(), this.getWidth() - 84);
+                int color = team.isEmpty() ? Ui.theme().danger() : team == playerTeam ? Ui.theme().accent() : Ui.theme().text();
+                g.drawString(font, name, this.getX() + 5, y, color, false);
+                String members = Integer.toString(team.getPlayers().size());
+                g.drawString(font, members, this.getX() + this.getWidth() - 5 - font.width(members), y, Ui.theme().muted(), false);
+                if (this.isHovered()) hoveredTeam = team;
+            }
+        };
+        this.scrollbar.addListener((before, after) -> row.setMessage(Component.literal(this.teamAt(slot).getName())));
+        this.addRenderableWidget(row);
+    }
+
+    private void openTeam(Team team) {
+        if (team.hasPlayer(this.minecraft.player) || PermissionBridge.INSTANCE.mayBypassLimitation(this.minecraft.player)) {
+            this.minecraft.setScreen(new TeamEditScreen(team, this));
+        } else {
+            this.minecraft.setScreen(new TeamInfoScreen(team, this));
+        }
     }
 
     @Override
-    public void renderBackground(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        RenderHelper.renderGuiBackground(guiGraphics, this.x(this.xSize), this.y(0),
-                (this.filterText.isOpen() ? LONGEST_FILTER_TITLE_LENGTH + 15 : TextHelper.stringLength(this.filterText.getMessage())) + 14,
-                this.filterText.isOpen() ? 95 : 22,
-                BaseScreen.GENERIC, 128, 64, 4, 125, 4, 60);
-        this.scrollbar.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.drawString(this.font, Component.empty().append(TEAMS_COMPONENT).append(" (" + this.teams.size() + "/" + (this.data.getSpawnOption().isPresent() ? this.data.getTeams().size() - 1 : this.data.getTeams().size()) + ")"), this.x(10), this.y(13), Color.DARK_GRAY.getRGB(), false);
-        int memberLength = this.font.width(MEMBERS_COMPONENT.getVisualOrderText());
-        guiGraphics.drawString(this.font, MEMBERS_COMPONENT, this.x(179) - memberLength, this.y(13), Color.DARK_GRAY.getRGB(), false);
-
-        if (this.filterText.isOpen()) {
-            int filterSectionStart = this.x(this.xSize + 20);
-            guiGraphics.drawString(this.font, VISIT_FILTER, filterSectionStart, this.y(23), Color.DARK_GRAY.getRGB(), false);
-            guiGraphics.drawString(this.font, JOIN_REQUEST_FILTER, filterSectionStart, this.y(37), Color.DARK_GRAY.getRGB(), false);
-            guiGraphics.drawString(this.font, EMPTY_TEAMS_FILTER, filterSectionStart, this.y(51), Color.DARK_GRAY.getRGB(), false);
-        }
-
-        if (this.playerTeam != null) {
-            guiGraphics.hLine(this.x(8), this.x(this.xSize - 26), this.y(ENTRIES * 12 + 41), Color.GRAY.getRGB());
-            guiGraphics.drawString(this.font, YOUR_TEAM, (this.x(10)), this.y(207), Color.DARK_GRAY.getRGB(), false);
-
-            // need to render tooltip here to be on top of scrollbar
-            if (this.yourTeamButton.isHovered) {
-                this.renderTeamTooltip(guiGraphics, mouseX, mouseY, this.playerTeam);
-            }
-        }
-
-        int j = 0;
-        for (int i = this.scrollbar.getOffset(); i < this.teams.size(); i++) {
-            if (j >= ENTRIES) break;
-            Team team = this.teams.get(i);
-            String name = team.getName();
-            String s = TextHelper.shorten(this.font, name, 175 - memberLength);
-
-            String playerSizeComponent = String.valueOf(team.getPlayers().size());
-            Component teamNameComponent = Component.literal(s);
-            float x = this.x(179 - (float) memberLength / 2 - (float) this.font.width(playerSizeComponent) / 2);
-            int y = this.y(37 + j * 12);
-            guiGraphics.drawString(this.font, teamNameComponent, this.x(10), y, team.isEmpty() ? TextHelper.LIGHT_RED.getRGB() : TextHelper.DARK_GREEN.getRGB(), false);
-            guiGraphics.drawString(this.font, playerSizeComponent, x, y, Color.DARK_GRAY.getRGB(), false);
-            boolean inBounds = Math2.isInBounds(this.x(10), y, this.font.width(teamNameComponent.getVisualOrderText()), 11, mouseX, mouseY);
-            if (inBounds) {
-                this.renderTeamTooltip(guiGraphics, mouseX, mouseY, team);
-            }
-            j++;
+    public void renderBackground(@Nonnull GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        this.renderTitle(g);
+        this.hoveredTeam = null;
+        if (this.filtersOpen) {
+            g.drawString(this.font, SORT_BY, this.x(15), this.y(108), Ui.theme().muted(), false);
+        } else if (this.teams.isEmpty()) {
+            g.drawString(this.font, EMPTY, this.centeredX(this.font.width(EMPTY)), this.y(109), Ui.theme().muted(), false);
+        } else {
+            g.drawString(this.font, NAME, this.x(15), this.y(49), Ui.theme().muted(), false);
+            g.drawString(this.font, MEMBERS, this.x(5 + this.rowWidth() - this.font.width(MEMBERS)), this.y(49), Ui.theme().muted(), false);
+            if (this.scrollbar.isEnabled()) this.scrollbar.render(g, mouseX, mouseY, partialTick);
         }
     }
 
     @Override
-    public void renderForeground(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        if (!this.hasInvites) {
-            return;
-        }
-
-        int inviteCount = this.data.getInvites(this.minecraft.player).size();
-        guiGraphics.blitSprite(NOTIFICATION_ICONS[Math.min(inviteCount, 6) - 1], this.x(165), this.y(196), 8, 8);
+    public void renderForeground(@Nonnull GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (this.yourTeamButton != null && this.yourTeamButton.isHovered()) this.hoveredTeam = this.playerTeam;
+        if (this.hoveredTeam != null) this.renderTeamTooltip(g, mouseX, mouseY, this.hoveredTeam);
     }
 
     private void renderTeamTooltip(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, @Nonnull Team team) {
-        List<Component> textLines = Lists.newArrayList(Component.literal(team.getName()), CLICK_ME);
-        List<Component> smallTextLines = Lists.newArrayList();
+        List<Component> textLines = List.of(Component.literal(team.getName()), CLICK_ME);
+        List<Component> smallTextLines = new ArrayList<>();
         if (this.minecraft.options.advancedItemTooltips) {
             smallTextLines.add(ComponentBuilder.text("team_id").append(": " + team.getId().toString()));
         }
@@ -222,35 +237,19 @@ public class AllTeamsScreen extends BaseScreen {
     }
 
     @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return this.scrollbar.pageKey(keyCode, ENTRIES) || super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (this.scrollbar.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
-
-        mouseX -= this.relX;
-        mouseY -= this.relY;
-
-        int entries = Math.min(ENTRIES, this.teams.size());
-        if (Math2.isInBounds(10, 37, 175, entries * 12, mouseX, mouseY)) {
-            int index = (int) ((mouseY - 37) / 12) + this.scrollbar.getOffset();
-            Team team = this.teams.get(index);
-            if (Math2.isInBounds(10, 37, this.font.width(team.getName()), entries * 12, mouseX, mouseY)) {
-                if (team.hasPlayer(this.minecraft.player) || PermissionBridge.INSTANCE.mayBypassLimitation(this.minecraft.player)) {
-                    this.minecraft.setScreen(new TeamEditScreen(team, this));
-                } else {
-                    this.minecraft.setScreen(new TeamInfoScreen(team, this));
-                }
-            }
-
-            return true;
-        }
-
-        return super.mouseClicked(mouseX + this.relX, mouseY + this.relY, button);
+        return this.scrollbar.isEnabled() && this.scrollbar.mouseClicked(mouseX, mouseY, button)
+                || super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
-        this.scrollbar.mouseMoved(mouseX, mouseY);
+        if (this.scrollbar.isEnabled()) this.scrollbar.mouseMoved(mouseX, mouseY);
         super.mouseMoved(mouseX, mouseY);
     }
 
@@ -265,112 +264,47 @@ public class AllTeamsScreen extends BaseScreen {
     }
 
     public void updateScrollbar() {
-        this.scrollbar.setEnabled(this.teams.size() > ENTRIES);
-        this.scrollbar.setMaxOffset(this.teams.size() - ENTRIES);
+        this.scrollbar.setEnabled(!this.filtersOpen && this.teams.size() > ENTRIES);
+        this.scrollbar.setMaxOffset(Math.max(0, this.teams.size() - ENTRIES));
     }
 
     @Override
     public void tick() {
         super.tick();
-
         if (this.minecraft.level == null || this.minecraft.player == null) return;
         SkyblockSavedData snapshot = SkyblockSavedData.get(this.minecraft.level);
         if (snapshot != this.data && snapshot.getSpawnOption().isPresent()) {
-            this.data = snapshot;
-            this.playerTeam = snapshot.getTeamFromPlayer(this.minecraft.player);
-            this.hasInvites = snapshot.hasInvites(this.minecraft.player);
             this.rebuildWidgets();
-        }
-
-        if (this.visitAllowedTeams != null && this.joinRequestsAllowedTeams != null && this.hideEmptyTeams != null && this.sortOrderButton != null && this.invertSort != null) {
-            boolean showFilter = this.filterText.isOpen();
-            this.visitAllowedTeams.visible = showFilter;
-            this.joinRequestsAllowedTeams.visible = showFilter;
-            this.hideEmptyTeams.visible = showFilter;
-            this.sortOrderButton.visible = showFilter;
-            this.invertSort.visible = showFilter;
-        }
-
-        ClientLevel level = Minecraft.getInstance().level;
-        assert level != null;
-        Player player = Minecraft.getInstance().player;
-
-        if (PermissionBridge.INSTANCE.mayBypassLimitation(player)) {
-            return;
-        }
-
-        SkyMeta metaInfo = this.data.getOrCreateMetaInfo(player);
-        if (PermissionBridge.INSTANCE.hasPermission(player, PermissionManager.Permission.TELEPORT_HOME) && this.playerTeam != null) {
-            if (metaInfo.canTeleport(SkyMeta.TeleportType.HOME, level.getGameTime())) {
-                this.teleportHome.setTooltip(null);
-                this.teleportHome.active = true;
-            } else {
-                this.teleportHome.setTooltip(Tooltip.create(SkyComponents.ERROR_COOLDOWN.apply(
-                        RandomUtility.formattedCooldown(PermissionsConfig.Teleports.Cooldowns.homeCooldown - (level.getGameTime() - metaInfo.getLastTeleport(SkyMeta.TeleportType.HOME)))
-                )));
-                this.teleportHome.active = false;
-            }
-        }
-
-        if (PermissionBridge.INSTANCE.hasPermission(player, PermissionManager.Permission.TELEPORT_TO_SPAWN)) {
-            if (metaInfo.canTeleport(SkyMeta.TeleportType.SPAWN, level.getGameTime())) {
-                this.teleportSpawn.setTooltip(null);
-                this.teleportSpawn.active = true;
-            } else {
-                this.teleportSpawn.setTooltip(Tooltip.create(SkyComponents.ERROR_COOLDOWN.apply(
-                        RandomUtility.formattedCooldown(PermissionsConfig.Teleports.Cooldowns.spawnCooldown - (level.getGameTime() - metaInfo.getLastTeleport(SkyMeta.TeleportType.SPAWN)))
-                )));
-                this.teleportSpawn.active = false;
-            }
+        } else {
+            this.updateTeleports(this.minecraft.player);
         }
     }
 
-    private void updateTeams() {
-        this.teams.clear();
-        Predicate<Team> visitsAllowed = team -> {
-            if (this.visitAllowedTeams == null) {
-                return true;
-            }
+    private void updateTeleports(Player player) {
+        if (this.teleportHome != null) {
+            this.updateTeleport(player, this.teleportHome, PermissionManager.Permission.TELEPORT_HOME,
+                    SkyMeta.TeleportType.HOME, PermissionsConfig.Teleports.Cooldowns.homeCooldown);
+        }
+        this.updateTeleport(player, this.teleportSpawn, PermissionManager.Permission.TELEPORT_TO_SPAWN,
+                SkyMeta.TeleportType.SPAWN, PermissionsConfig.Teleports.Cooldowns.spawnCooldown);
+    }
 
-            return !this.visitAllowedTeams.selected || PermissionBridge.canVisit(this.minecraft.player, team);
-        };
-
-        Predicate<Team> joinRequestsAllowed = team -> {
-            if (this.joinRequestsAllowedTeams == null) {
-                return true;
-            }
-
-            return !this.joinRequestsAllowedTeams.selected || (team.allowsJoinRequests() && !team.policy().banned().contains(this.minecraft.player.getUUID()));
-        };
-
-        Predicate<Team> hideEmptyTeams = team -> {
-            if (this.hideEmptyTeams == null) {
-                return true;
-            }
-
-            return !this.hideEmptyTeams.selected || !team.isEmpty();
-        };
-
-        this.teams.addAll(this.data.getTeams().stream()
-                .filter(team -> !team.getName().isEmpty())
-                .filter(team -> !team.isSpawn())
-                .filter(visitsAllowed)
-                .filter(joinRequestsAllowed)
-                .filter(hideEmptyTeams)
-                .sorted(this.sortOrderButton.getValue().comparator(this.invertSort.selected))
-                .toList());
-
-        this.updateScrollbar();
-        this.filterText.setAppendix("(" + this.countEnabledFilters() + ")");
+    private void updateTeleport(Player player, Button button, PermissionManager.Permission permission, SkyMeta.TeleportType type, int cooldown) {
+        boolean allowed = PermissionBridge.INSTANCE.hasPermission(player, permission);
+        button.active = allowed;
+        if (!allowed || PermissionBridge.INSTANCE.mayBypassLimitation(player)) {
+            button.setTooltip(null);
+            return;
+        }
+        SkyMeta meta = this.data.getOrCreateMetaInfo(player);
+        long now = player.level().getGameTime();
+        button.active = meta.canTeleport(type, now);
+        button.setTooltip(button.active ? null : Tooltip.create(SkyComponents.ERROR_COOLDOWN.apply(
+                RandomUtility.formattedCooldown(cooldown - (now - meta.getLastTeleport(type))))));
     }
 
     public int countEnabledFilters() {
-        int i = 0;
-        if (this.visitAllowedTeams != null && this.visitAllowedTeams.selected) i++;
-        if (this.joinRequestsAllowedTeams != null && this.joinRequestsAllowedTeams.selected) i++;
-        if (this.hideEmptyTeams != null && this.hideEmptyTeams.selected) i++;
-
-        return i;
+        return (this.visitsOnly ? 1 : 0) + (this.requestsOnly ? 1 : 0) + (this.hideEmpty ? 1 : 0);
     }
 
     public enum SortOrder {
@@ -397,82 +331,6 @@ public class AllTeamsScreen extends BaseScreen {
 
         public Comparator<Team> comparator(boolean invert) {
             return invert ? this.comparator.reversed() : this.comparator;
-        }
-    }
-
-    private class FilteredCheckbox extends SizeableCheckbox {
-
-        public FilteredCheckbox(int x, int y, int size, boolean selected) {
-            this(x, y, size, selected, Component.empty(), (checkbox, value) -> {});
-        }
-
-        public FilteredCheckbox(int x, int y, int size, boolean selected, OnValueChange onValueChange) {
-            this(x, y, size, selected, Component.empty(), onValueChange);
-        }
-
-        public FilteredCheckbox(int x, int y, int size, boolean selected, Component component) {
-            this(x, y, size, selected, component, ((checkbox, value) -> {}));
-        }
-
-        public FilteredCheckbox(int x, int y, int size, boolean selected, Component component, OnValueChange onValueChange) {
-            super(x, y, size, selected, component, onValueChange);
-        }
-
-        @Override
-        public void renderWidget(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-            if (this.visible) {
-                super.renderWidget(guiGraphics, mouseX, mouseY, partialTick);
-            }
-        }
-
-        @Override
-        public void onPress() {
-            super.onPress();
-            AllTeamsScreen.this.updateTeams();
-        }
-    }
-
-    private static class CollapsableText extends AbstractWidget {
-
-        private boolean enabled;
-        private Component appendix = Component.empty();
-
-        public CollapsableText(boolean open, int x, int y, int height, Component message) {
-            super(x, y, 0, height, message);
-            this.enabled = open;
-            this.width = TextHelper.stringLength(this.getMessage());
-        }
-
-        @SuppressWarnings("deprecation")
-        @Override
-        public void onClick(double mouseX, double mouseY) {
-            this.enabled = !this.enabled;
-        }
-
-        @Override
-        protected void renderWidget(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-            RenderHelper.resetColor();
-            guiGraphics.drawString(Minecraft.getInstance().font, this.getMessage(), this.getX(), this.getY() + ((this.height - 8) / 2), Color.DARK_GRAY.getRGB(), false);
-        }
-
-        @Override
-        protected void updateWidgetNarration(@Nonnull NarrationElementOutput output) {
-            this.defaultButtonNarrationText(output);
-        }
-
-        @Nonnull
-        @Override
-        public Component getMessage() {
-            return (this.enabled ? Component.literal("⬇  ") : Component.literal("➡ ")).append(super.getMessage()).append(this.appendix);
-        }
-
-        public boolean isOpen() {
-            return this.enabled;
-        }
-
-        public void setAppendix(String appendix) {
-            this.appendix = Component.literal(" " + appendix);
-            this.width = TextHelper.stringLength(this.getMessage());
         }
     }
 }

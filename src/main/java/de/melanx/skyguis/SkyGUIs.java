@@ -2,6 +2,7 @@ package de.melanx.skyguis;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import de.melanx.skyguis.client.ui.Theme;
 import de.melanx.skyguis.network.EasyNetwork;
 import de.melanx.skyguis.network.handler.OpenGui;
 import de.melanx.skyguis.permissions.PermissionBridge;
@@ -10,6 +11,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
@@ -28,12 +30,13 @@ public final class SkyGUIs extends ModXRegistration {
     public final Logger logger;
     public static final String MODID = "spark108_skyblockgui";
 
-    public SkyGUIs(IEventBus modBus, Dist dist) {
+    public SkyGUIs(IEventBus modBus, Dist dist, ModContainer container) {
         instance = this;
         this.network = new EasyNetwork(this);
         this.logger = LoggerFactory.getLogger(this.modid);
 
         if (dist.isClient()) {
+            Theme.register(container);
             NeoForge.EVENT_BUS.register(new ClientEventHandler(modBus));
         }
 

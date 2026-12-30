@@ -1,47 +1,49 @@
 package de.melanx.skyguis.client.screen.base.list;
 
-import com.google.common.collect.Lists;
-import ru.spark108.skyblock.data.Team;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
+import de.melanx.skyguis.client.ui.Ui;
+import de.melanx.skyguis.util.ComponentBuilder;
+import de.melanx.skyguis.util.TextHelper;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import ru.spark108.skyblock.data.Team;
 
 import java.util.List;
 
-public class TeamListScreen extends ListScreen<Team> {
+public abstract class TeamListScreen extends ListScreen<Team> {
 
-    public TeamListScreen(Component title, List<Team> teams, int xSize, int ySize, PlayerListScreen.ScrollbarInfo scrollbarInfo, PlayerListScreen.RenderAreaInfo renderAreaInfo) {
-        super(title, teams, xSize, ySize, scrollbarInfo, renderAreaInfo);
+    protected TeamListScreen(Component title, List<Team> teams) {
+        super(title, teams);
+    }
+
+    protected abstract void answer(Team team, boolean accept);
+
+    @Override
+    protected void addHeader() {
+        this.addRenderableOnly((g, mouseX, mouseY, partialTick) -> g.drawString(this.font,
+                ComponentBuilder.text("name").append(" (" + this.values.size() + ")"), this.x(15), this.y(32), Ui.theme().muted(), false));
     }
 
     @Override
-    protected int entriesPerPage() {
-        return 10;
-    }
-
-    @Override
-    protected void fillWidgets() {
-        for (int i = 0; i < this.values.size(); i++) {
-            this.addCheckboxWidget(this.renderArea.addRenderableWidget2(new TeamWidget(this.values.get(i), this, 0, ENTRY_HEIGHT * i, 100, 12)));
-        }
-    }
-
-    protected class TeamWidget extends CheckboxTextWidget {
-
-        public TeamWidget(Team team, Screen screen, int x, int y, int width, int height) {
-            super(team, screen, x, y, width, height, TeamWidget.buildTooltip(team), Component.literal(team.getName()));
-        }
-
-        private static List<Component> buildTooltip(Team team) {
-            List<Component> tooltip = Lists.newArrayList(
-                    Component.literal(team.getName())
-            );
-            if (Minecraft.getInstance().options.advancedItemTooltips) {
-                tooltip.add(Component.literal(team.getId().toString()).withStyle(ChatFormatting.GRAY));
-            }
-
-            return tooltip;
-        }
+    protected void addRow(int slot, int y, int width) {
+        int nameWidth = width - 144;
+        this.addRenderableOnly((g, mouseX, mouseY, partialTick) -> {
+            String name = this.entry(slot).getName();
+            boolean hovered = mouseX >= this.x(10) && mouseX < this.x(10 + nameWidth) && mouseY >= y && mouseY < y + 18;
+            Ui.row(g, this.x(10), y, nameWidth, 18, hovered);
+            g.drawString(this.font, TextHelper.shorten(this.font, name, nameWidth - 10), this.x(15), y + 5, Ui.theme().text(), false);
+            if (hovered) this.setTooltipForNextRenderPass(Component.literal(name));
+        });
+        Button join = this.addRenderableWidget(Ui.button(this.x(10 + nameWidth + 4), y, 68, 18,
+                ComponentBuilder.button("join"), () -> this.answer(this.entry(slot), true)));
+        Button ignore = this.addRenderableWidget(Ui.button(this.x(10 + nameWidth + 76), y, 68, 18,
+                ComponentBuilder.button("ignore"), () -> this.answer(this.entry(slot), false)));
+        Runnable refresh = () -> {
+            Component name = Component.literal(this.entry(slot).getName());
+            join.setTooltip(Tooltip.create(name));
+            ignore.setTooltip(Tooltip.create(name));
+        };
+        refresh.run();
+        this.onScroll(refresh);
     }
 }

@@ -1,48 +1,47 @@
 package de.melanx.skyguis.client.screen.base;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import de.melanx.skyguis.client.screen.BaseScreen;
+import de.melanx.skyguis.client.ui.Ui;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nonnull;
+import java.util.List;
 
-public class NotificationScreen extends BaseScreen {
+public abstract class NotificationScreen extends BaseScreen {
+    private static final int WIDTH = 286;
+    private static final int TEXT_WIDTH = WIDTH - 28;
+    private final List<Component> messages;
 
-    protected final BaseScreen.OnConfirm onConfirm;
-    protected final BaseScreen.OnAbort onAbort;
-
-    public NotificationScreen(Component component, int xSize, int ySize, BaseScreen.OnConfirm onConfirm) {
-        this(component, xSize, ySize, onConfirm, BaseScreen.DEFAULT_ABORT);
-    }
-
-    public NotificationScreen(Component component, int xSize, int ySize, BaseScreen.OnConfirm onConfirm, BaseScreen.OnAbort onAbort) {
-        super(component, xSize, ySize);
-        this.onConfirm = onConfirm;
-        this.onAbort = onAbort;
+    protected NotificationScreen(List<Component> messages) {
+        super(messages.getFirst(), WIDTH, 48 + messages.stream().mapToInt(message ->
+                Minecraft.getInstance().font.split(message, TEXT_WIDTH).size() * 12 + 4).sum());
+        this.messages = List.copyOf(messages);
     }
 
     @Override
-    public void renderBackground(@Nonnull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        this.renderTitle(guiGraphics);
+    protected boolean showThemes() {
+        return false;
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == InputConstants.KEY_ESCAPE && this.minecraft != null) {
-            this.onAbort.onAbort();
-            this.minecraft.setScreen(null);
-            return true;
+    public void renderBackground(@Nonnull GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        int y = this.y(13);
+        int ink = Ui.theme().text();
+        for (Component message : this.messages) {
+            for (var line : this.font.split(message, TEXT_WIDTH)) {
+                g.drawString(this.font, line, this.centeredX(this.font.width(line)), y, ink, false);
+                y += 12;
+            }
+            ink = Ui.theme().muted();
+            y += 4;
         }
+    }
 
-        if (keyCode == GLFW.GLFW_KEY_ENTER && this.minecraft != null) {
-            this.onConfirm.onConfirm();
-            this.minecraft.setScreen(null);
-            return true;
-        }
-
-        return super.keyPressed(keyCode, scanCode, modifiers);
+    @Override
+    public void onClose() {
+        this.minecraft.popGuiLayer();
     }
 }
